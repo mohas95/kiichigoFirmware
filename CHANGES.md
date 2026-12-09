@@ -1,0 +1,149 @@
+# Changes
+
+Newest first. Each entry says **what** changed and **why**, so the history stays readable
+without digging through commits.
+
+---
+
+## Unreleased
+
+### Documentation
+- Renamed `changes.md` → `CHANGES.md` (conventional name, sorts next to README).
+- Added `docs/ARCHITECTURE.md`: maintainer's guide with diagrams covering execution contexts
+  and data ownership, startup, message flows, the DDA step generator, the servo pipeline,
+  stream playback, the state machine, homing, framing, the Pico layer, the Python client,
+  tests, a cookbook for common changes, and the invariants to preserve.
+- README links to both.
+
+### Fixed
+- **INFO could exceed the frame size limit** with 7–8 joints and long names, and was then
+  silently never sent. `kMaxPayload` raised from 250 to 400 bytes (largest INFO is 325).
+  HostLink transmit buffers are now members, not stack arrays (core 0's stack is small),
+  and `encode_frame` no longer needs a temporary buffer. Python `FrameDecoder.MAX_FRAME`
+  raised to match. Regression test: `hostlink_info_fits_with_eight_long_named_joints`.
+- **Setpoints received during Homing or Stopping were kept**, and could start a stale stream
+  once the controller returned to Idle. Every state other than Idle and Running now
+  discards queued setpoints and reports `SETPOINT_REJECTED(BAD_STATE)` once per episode.
+  Regression test: `setpoints_dropped_outside_idle_and_running`.
+
+---
+
+## 0.2.0: setpoint-streaming rewrite (2026-12-09)
+
+A ground-up restructure from a text-command dispatcher into a generic setpoint-streaming
+motion library plus a board-specific firmware. **Not backwards compatible**: the serial
+protocol, the units and the class names all changed.
+
+### New layout
+
+```
+lib/kiichigo_motion/          generic library (new)
+  include/kiichigo/core/      portable: MotionCore, HostLink, Framing, Protocol, Config, Types, SpscQueue
+  include/kiichigo/hal/       interfaces: StepperDriver, DigitalInput, ByteStream
+  include/kiichigo/pico/      Pico layer: TB67S128FTG, StepDirDriver, MCP23S17, Inputs, UsbCdcStream, Runtime
+firmware/                     kiichigo board firmware: board_pins.h + main.cpp (new)
+host/python/                  Python package `kiichigo` + examples + tests (new)
+tests/                        native unit tests + real-time simulator (new)
+```
+
+### Removed
+
+The old sources were replaced, not ported. **Delete these from the branch**
+(`git rm -r include src test`):
+
+| Old file | Replaced by |
+|---|---|
+| `include/MotionCoordinator.h`, `src/MotionCoordinator.cpp` | `MotionCore` (motion) + `HostLink` (protocol) |
+| `include/StepperMotor.h`, `src/StepperMotor.cpp` | per-joint state in `MotionCore`; one shared DDA step generator |
+| `include/StepperDriver.h`, `src/StepperDriver.cpp` (empty) | `kiichigo/hal/StepperDriver.h` |
+| `include/TB67S128FTG.h`, `src/TB67S128FTG.cpp` | `kiichigo/pico/TB67S128FTG.h` |
+| `include/MCP23S17.h`, `src/MCP23S17.cpp` | `kiichigo/pico/MCP23S17.h` |
+| `include/LimitSwitch.h`, `src/LimitSwitch.cpp` | `DigitalInput` + `GpioInput` / `Mcp23s17Input`; debouncing and limit logic moved into `MotionCore` |
+| `include/Log.h`, `src/Log.cpp` | removed: stdout now carries the binary protocol; diagnostics are EVENT frames |
+| `include/PosePlanner.h`, `src/PosePlanner.cpp` | host-side planning now lives in Python (`Controller.move_to` / `stream`) |
+| `*.depreciated`, `src/test.cpp` | removed (still in git history) |
+| `test/serial_command.py`, `test/motor_commands.txt` | `host/python/` package and examples |
+
+### Architecture
+
+- **Dual core.** Core 1 runs only motion: a 40 kHz step interrupt plus a 1 kHz servo loop.
+  Core 0 runs the host link. *Why:* USB/printf could previously stall limit-switch polling for
+  an unbounded time.
+- **One step generator for all joints** (per-joint DDA phase accumulator on a single timer),
+  instead of one repeating timer and one alarm per step per motor. *Why:* joints are now
+  synchronised by construction; the alarm-pool exhaustion failure mode is gone; the pulse
+  width is a fixed tick.
+- **Step-interrupt code placed in SRAM** (`KIICHIGO_HOT`). *Why:* no flash-cache jitter from
+  the other core.
+- **Lock-free SPSC queues and a seqlock status snapshot** between the cores. *Why:* no
+  mutexes in the real-time path, and no heap allocation anywhere (the old command queue
+  allocated per command and was unbounded).
+- **Portable core.** `MotionCore`/`HostLink`/framing include no SDK headers. *Why:* they can be
+  unit-tested on a PC and reused on other platforms.
+
+### Motion behaviour
+
+- Host streams **absolute joint positions** at a fixed rate (default 100 Hz), and the controller
+  interpolates at 1 kHz with velocity feed-forward. Replaces relative `MOVE label,revs,rpm`.
+- **Acceleration limiting** on every joint, always. Previously motors started at full speed.
+- **Watchdog.** If the stream stops for 100 ms, the controller decelerates to a stop. New.
+- **Explicit state machine**: DISABLED / IDLE / HOMING / RUNNING / STOPPING / ALARM.
+  Boots DISABLED with drivers in standby (previously drivers were energised at boot).
+- **Proper homing**: fast seek → back off → slow locate → move off, with a max-travel guard.
+  Replaces "set position when a switch is hit and reverse".
+- **Soft limits** with braking distance. New.
+- Units are per joint and user-defined (kiichigo board: **mm**) instead of revolutions.
+
+### Bugs from the 0.1 review that are now fixed
+
+- **Limit switch could be ignored while pressed** (`hit_flag_` stayed set if the back-off didn't
+  release the switch, so the next move drove straight into the hard stop). Now a pressed switch
+  always blocks motion toward it, and moving into it while running raises an alarm.
+- **`LOG_WARN` never printed** (log level ordering put WARN below OUTPUT). Every rejection is
+  now reported to the host as an ACK result or an EVENT code.
+- **No flow control** (unbounded `std::queue`, host streaming with zero delay). The setpoint
+  buffer is fixed (64) with overflow events, and the host trims its send rate from the
+  reported buffer level.
+- **Unbounded limit-switch latency** (polled from a loop that also did USB printf; HIT handler
+  busy-waited). Now polled at a fixed 1 kHz on core 1 and debounced over 3 ms.
+- **Unchecked `add_alarm_in_us`** could leave STEP stuck high. Gone with the new step generator.
+- **Position reset to zero by `STANDBY` or a step-mode change.** Positions now only change via
+  homing or `SET_POSITION`; disabling clears the *homed* flag instead (configurable).
+- **Possible int32 overflow / UB in `revolve()`**. Gone; velocities are clamped and validated
+  against the step generator's maximum rate in `begin()`.
+- **`read_serial_line()` static buffer grew without bound.** Replaced by a fixed-size COBS
+  frame decoder that resyncs on errors.
+
+### Protocol
+
+- Binary frames: COBS + CRC-16, little-endian. Text commands (`MOVE`, `STOP`, `HIT`,
+  `STANDBY`) are gone. See README "Protocol reference".
+- Every command gets an ACK with a result code; asynchronous EVENTs report alarms, homing,
+  stream start/underrun/watchdog, rejections and soft-limit clamping. STATUS at 50 Hz.
+- `GET_INFO` describes the joints (names, limits, flags), so hosts need no hard-coded config.
+
+### Board firmware (`firmware/`)
+
+- Same pinout as 0.1: TB67S128FTG z(0–5), y(6–11), x(12–15, 26, 27); MCP23S17 on SPI0
+  (16–19), switches on port A0/A1/A2; fan PWM on 22. 1/4 microstepping as before.
+- **ASSUMED values to verify**: 60 mm/rev belts (x, y) and 2 mm/rev lead screw (z), taken from
+  the old `PosePlanner.h`; switches at the min end; `max_travel`; speeds. See README
+  "First power-up checklist".
+- The firmware no longer waits for a USB connection before starting.
+- Fan blinks if `MotionCore::begin()` rejects the configuration.
+
+### Tooling
+
+- `tests/`: 20 native tests with a tick-accurate driver and switch simulation (step timing,
+  DIR setup time, tracking error, limits, homing, watchdog, e-stop, protocol). Tracking error
+  on a smooth trajectory is under one step.
+- `kiichigo_sim`: the real core on a virtual serial port, for host development without hardware.
+- Python: protocol tests, a C++ ↔ Python frame cross-check, and end-to-end tests against the simulator.
+- Verified to build without warnings for both `pico2_w` (RP2350) and `pico` (RP2040).
+
+---
+
+## 0.1.0: original firmware
+
+Text-command `MotionCoordinator` with per-motor repeating timers, `LimitSwitch` with
+hit flags, MCP23S17 driver, and a TB67S128FTG driver.

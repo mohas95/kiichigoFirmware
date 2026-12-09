@@ -1,12 +1,13 @@
 build/
+build-*/
 .vscode
 archive/
 __pycache__/
+*.egg-info/
+.pytest_cache/
 # Jupyter Notebook
 .ipynb_checkpoints
 
 # IPython
 profile_default/
 ipython_config.py
-
-# test.cpp
