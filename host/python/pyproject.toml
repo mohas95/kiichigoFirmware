@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kiichigo"
+version = "0.2.0"
+description = "Host library for kiichigo_motion setpoint-streaming stepper controllers"
+requires-python = ">=3.8"
+dependencies = ["pyserial>=3.5"]
+
+[tool.setuptools]
+packages = ["kiichigo"]
