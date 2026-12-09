@@ -21,6 +21,9 @@ Plus `tests/`: native unit tests and a **real-time simulator**, so you can run h
 > **Maintaining or changing the code?** Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): a
 > detailed walkthrough of every part, with diagrams, a cookbook and the invariants to keep.
 > The history of changes is in [CHANGES.md](CHANGES.md).
+>
+> **Board hardware** (kiichigo motherboard rev 2.0): schematic, pin map and the full
+> host-to-motor signal chain are in [docs/hardware/](docs/hardware/kiichigo_board.md).
 
 ---
 
@@ -120,7 +123,8 @@ with simulated motors and limit switches (Linux/macOS).
 
 ## First power-up checklist
 
-Several values in `firmware/main.cpp` are marked **ASSUMED**. They were inferred from the old
+Check your board against [docs/hardware/kiichigo_board.md](docs/hardware/kiichigo_board.md)
+(pin map, switch wiring, driver headers). Several values in `firmware/main.cpp` are marked **ASSUMED**. They were inferred from the old
 code and must be checked against your machine before you trust homing:
 
 1. **Units and steps_per_unit.** Joints are in **millimetres**. x and y assume a 20-tooth pulley

@@ -14,6 +14,12 @@ without digging through commits.
   stream playback, the state machine, homing, framing, the Pico layer, the Python client,
   tests, a cookbook for common changes, and the invariants to preserve.
 - README links to both.
+- Added `docs/hardware/`: the kiichigo motherboard rev 2.0 schematic
+  (`kiichigo_motherboard_rev2.0_schematic.pdf`) and `kiichigo_board.md`, which traces the
+  signal chain for this implementation (host → Pico GPIO → drivers → motor and switch
+  connectors), with the full pin map, the driver breakout-header map (J1–J4), the spare I/O
+  on J5, and a checklist for board revisions. Verified the firmware pinout against the
+  schematic: all pins match. Documented that driver U3 (M4) runs in parallel with M3 (x).
 
 ### Fixed
 - **INFO could exceed the frame size limit** with 7–8 joints and long names, and was then

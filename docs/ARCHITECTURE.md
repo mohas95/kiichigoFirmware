@@ -4,6 +4,10 @@ This guide explains **how the code works and why it is built that way**. It is w
 whoever maintains this project. The README explains how to *use* it; this document explains
 how to *change* it without breaking it.
 
+This guide covers the generic library and how it is structured. Everything specific to the
+kiichigo board (schematic, pin map, the signal chain from host to motor connectors) is in
+[hardware/kiichigo_board.md](hardware/kiichigo_board.md).
+
 Read it in order the first time. Later, jump to the section you need. Sections 11 and 12
 (the cookbook and the invariants) are the ones to re-read before any change.
 
@@ -119,7 +123,9 @@ kiichigoFirmware/
 │   ├── protocol.py                 mirror of Protocol.h + Framing
 │   └── client.py                   Controller class
 ├── tests/                          native tests + kiichigo_sim
-└── docs/ARCHITECTURE.md            this file
+└── docs/
+    ├── ARCHITECTURE.md             this file (generic library)
+    └── hardware/                   kiichigo board: schematic PDF + board guide
 ```
 
 ### Dependency layers
