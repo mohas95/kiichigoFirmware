@@ -74,6 +74,11 @@ flowchart LR
 | **y** | `y_drv`, `joints[1]` | 6, 7, 8, 9, 10, 11 | `M2_*` | U6 | H2 | H6 "Y-Axis" → GPA1 → `y_min` |
 | **x** | `x_drv`, `joints[0]` | 12, 13, 14, 15, 26, 27 | `M3_*` | U8 **and U3** | H3 **and H4** | H5 "X-Axis" → GPA0 → `x_min` |
 
+**Motor directions** (verified on the machine, 2026-12-10): x runs as wired; y and z are
+inverted in firmware (`kYDir`, `kZDir` = −1 in `main.cpp`, i.e. negative `steps_per_unit`).
+On every axis, 0 is at the limit switch and positive points away from it. If a motor or its
+cable is ever swapped, re-check its direction and flip its `k?Dir` sign.
+
 How a single step travels, for example on z:
 
 1. The host streams setpoints. `HostLink` (core 0) queues them, and `MotionCore::servo_update`

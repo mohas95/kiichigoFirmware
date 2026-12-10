@@ -21,6 +21,12 @@ without digging through commits.
   on J5, and a checklist for board revisions. Verified the firmware pinout against the
   schematic: all pins match. Documented that driver U3 (M4) runs in parallel with M3 (x).
 
+### Changed
+- **y and z motor directions inverted** (`kYDir = kZDir = -1` in `firmware/main.cpp`, applied
+  as a negative `steps_per_unit`). On the machine, x homed toward its switch but y and z homed
+  away from theirs. All three axes now have 0 at the switch and positive away from it. Added
+  the native test `homing_on_inverted_axis`.
+
 ### Fixed
 - **INFO could exceed the frame size limit** with 7–8 joints and long names, and was then
   silently never sent. `kMaxPayload` raised from 250 to 400 bytes (largest INFO is 325).

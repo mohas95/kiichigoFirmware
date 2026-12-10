@@ -37,6 +37,14 @@ constexpr float kScrewMmPerRev = 2.0f;         // ASSUMED: 2 mm lead screw (z)
 constexpr float kXYStepsPerMm = kFullStepsPerRev * kMicrosteps / kBeltMmPerRev;  // 13.33
 constexpr float kZStepsPerMm = kFullStepsPerRev * kMicrosteps / kScrewMmPerRev;   // 400
 
+// Motor direction per joint: +1 = as wired, -1 = inverted. Checked on the machine (2026-12-10):
+// x homed the right way, y and z homed away from their switches, so y and z are inverted.
+// With these signs every axis has 0 at its limit switch and positive pointing away from it.
+// (The second x motor on H4 shares DIR with H3: reverse it in its cable, not here.)
+constexpr float kXDir = +1.0f;
+constexpr float kYDir = -1.0f;
+constexpr float kZDir = -1.0f;
+
 kiichigo::pico::UsbCdcStream g_usb;
 
 void init_fan() {
@@ -60,7 +68,7 @@ void init_spi() {
 kiichigo::HomingConfig xy_homing() {
     kiichigo::HomingConfig h;
     h.enabled = true;
-    h.direction = -1;          // ASSUMED: switches are at the min end of travel
+    h.direction = -1;          // toward the switch (positive coordinates point away from it)
     h.seek_velocity = 20.0f;   // mm/s
     h.locate_velocity = 2.0f;  // mm/s
     h.backoff = 5.0f;          // mm
@@ -103,7 +111,7 @@ int main() {
 
     joints[0].name = "x";
     joints[0].driver = &x_drv;
-    joints[0].steps_per_unit = kXYStepsPerMm;
+    joints[0].steps_per_unit = kXDir * kXYStepsPerMm;
     joints[0].max_velocity = 100.0f;      // mm/s
     joints[0].max_acceleration = 300.0f;  // mm/s^2
     joints[0].min_switch = &x_min;
@@ -116,15 +124,16 @@ int main() {
     joints[1].name = "y";
     joints[1].driver = &y_drv;
     joints[1].min_switch = &y_min;
+    joints[1].steps_per_unit = kYDir * kXYStepsPerMm;
 
     joints[2].name = "z";
     joints[2].driver = &z_drv;
-    joints[2].steps_per_unit = kZStepsPerMm;
+    joints[2].steps_per_unit = kZDir * kZStepsPerMm;
     joints[2].max_velocity = 5.0f;        // mm/s (150 rpm on a 2 mm lead screw)
     joints[2].max_acceleration = 25.0f;   // mm/s^2
     joints[2].min_switch = &z_min;
     joints[2].homing.enabled = true;
-    joints[2].homing.direction = -1;      // ASSUMED
+    joints[2].homing.direction = -1;      // toward the switch
     joints[2].homing.seek_velocity = 2.0f;
     joints[2].homing.locate_velocity = 0.5f;
     joints[2].homing.backoff = 1.0f;

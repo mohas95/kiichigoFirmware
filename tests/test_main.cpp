@@ -302,6 +302,35 @@ TEST(homing_sequence_finds_switch) {
     CHECK(sim.drv[0].timing_errors == 0);
 }
 
+TEST(homing_on_inverted_axis) {
+    // Negative steps_per_unit: joint-negative = motor-positive. The switch sits on the
+    // motor-positive side, which is the joint's min end.
+    Sim sim;
+    sim.joints.push_back(make_joint("y", -13.333f, 100.0f, 300.0f));
+    SimSwitch sw;
+    sw.drv = &sim.drv[0];
+    sw.threshold = 400;  // physical +400 steps from power-up
+    sw.is_min = false;   // active when the motor position is >= threshold
+    auto& j = sim.joints[0];
+    j.min_switch = &sw;
+    j.homing.enabled = true;
+    j.homing.direction = -1;
+    j.homing.seek_velocity = 20.0f;
+    j.homing.locate_velocity = 2.0f;
+    j.homing.backoff = 5.0f;
+    j.homing.max_travel = 500.0f;
+    sim.build();
+    sim.command(msg::Enable, 1);
+    sim.command(msg::Home, 0, 0);
+    sim.run_us(10000000);
+    CHECK(sim.has_event(EventCode::HomingComplete));
+    CHECK(sim.status().state == State::Idle);
+    CHECK_NEAR(sim.status().position[0], 5.0, 0.08);           // rests backoff away, positive side
+    CHECK(sim.drv[0].pos < sw.threshold);                       // physically off the switch
+    CHECK_NEAR((sw.threshold - sim.drv[0].pos) / 13.333, 5.0, 0.2);
+    CHECK(sim.drv[0].timing_errors == 0);
+}
+
 TEST(homing_fails_without_switch_hit) {
     Sim sim;
     sim.joints.push_back(make_joint("z", 400.0f, 10.0f, 100.0f));
