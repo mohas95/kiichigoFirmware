@@ -17,7 +17,7 @@ Read it in order the first time. Later, jump to the section you need. Sections 1
 2. [Code map](#2-code-map)
 3. [Execution contexts and who owns what](#3-execution-contexts-and-who-owns-what)
 4. [Startup sequence](#4-startup-sequence)
-5. [The life of a setpoint and a command](#5-the-life-of-a-setpoint-and-a-command)
+5. [The life of a setpoint and a command](#5-the-life-of-a-setpoint-and-a-command), including [how the host and the Pico stay in sync](#keeping-pace-how-the-host-and-the-pico-stay-in-sync)
 6. [The step generator (DDA)](#6-the-step-generator-dda)
 7. [The servo loop](#7-the-servo-loop)
 8. [Stream playback](#8-stream-playback)
@@ -347,6 +347,61 @@ state's owner makes this race impossible.
 in the *middle* of its cycle and publishes the status at the *end*. Core 0 might send the ACK
 and then read a status snapshot from before the command. The second STATUS frame after the
 ACK is always newer. (`Controller._command` does this.)
+
+### Keeping pace: how the host and the Pico stay in sync
+
+**The host and the Pico never synchronise their clocks, and there is no handshake per
+setpoint.** The Pico's own clock sets the pace. Between them sits a buffer, and the only job
+of the host is to keep that buffer from running dry or overflowing.
+
+Think of a water tank: the host pours setpoints in at the top whenever it gets to them. The
+Pico drains exactly one out of the bottom every 10.000 ms, timed by its own crystal. The
+STATUS frames work like a level gauge the host watches.
+
+```mermaid
+flowchart LR
+    H["Host (Python)<br/>sends about every 10 ms"]
+    BUF["Setpoint buffer<br/>(64 slots, first in first out)<br/>─────────<br/>#44 newest<br/>#43<br/>#42 next out"]
+    P["Pico playback<br/>takes one every 10 ms<br/>(its own clock)"]
+    H -- "SETPOINT frames<br/>(seq + positions)" --> BUF
+    BUF --> P
+    P -. "STATUS every 20 ms:<br/>queue_level, last_seq" .-> H
+```
+
+Here is what it looks like over time. The host's sends are irregular (USB delivers in bursts,
+and an OS can pause a process for a few ms). The Pico takes setpoints out at exact 10 ms
+intervals no matter what:
+
+```
+time (ms)   0    10   20   30   40   50   60   70   80   90   100
+            |----|----|----|----|----|----|----|----|----|----|
+host sends  #0   #1  #2    #3   #4  #5     #6  #7   #8  #9
+Pico takes            #0   #1   #2   #3   #4   #5   #6   #7   #8
+waiting     1    1    2    1    2    2    1    2    2    2    1
+```
+
+- #1 → #2 were sent 8 ms apart, #5 → #6 14 ms apart. The Pico still takes each one exactly
+  10 ms after the previous, so **sending jitter never reaches the motors**.
+- Playback starts once `stream_prefill` (3) setpoints are queued, here at 19 ms, so it
+  begins at the next servo cycle (20 ms). The Pico takes a setpoint out at the *start* of the
+  10 ms segment that moves toward it, so the joint arrives at #0's position at 30 ms. That
+  ~30 ms is the price of the buffer: the delay between the host choosing a position and the
+  motor reaching it.
+
+How each part works:
+
+| Question | Answer | Details |
+|---|---|---|
+| How does the Pico know which setpoint is which? | By **order**, not by time. Each setpoint carries a sequence number (`seq`) and the buffer is first-in-first-out. Setpoint #42 isn't tied to a particular Pico loop, only to its place in line. | §10.3 (the queue), §5 "A setpoint" |
+| Who decides when the next one is used? | **The Pico.** `run_playback()` takes the next setpoint every time 10 ms of *its own* time has passed. | §8 "Segments" |
+| How does the host know what was played? | Every STATUS frame carries `last_seq` (the newest setpoint taken out) and `queue_level` (how many are waiting). There is no per-setpoint ACK. | §5 "A setpoint", §10.2 |
+| What stops the buffer from slowly draining or overflowing? | The PC's clock and the Pico's crystal never tick at exactly the same rate (tens of ppm apart). `Controller.stream()` nudges its sending pace by 0.5 % per setpoint above or below a target level of `prefill + 1`, so over a long stream the level settles around 4. | §12 "`stream()`" |
+| What if setpoints stop arriving? | Buffer empty → hold the last position (`STREAM_UNDERRUN`). Still empty after 100 ms → brake to a stop (`WATCHDOG_STOP`). | §8 "Underrun, watchdog, drain" |
+| Does STOP have to wait in the buffer? | **No.** Commands (STOP, ESTOP, HOME, …) travel in a separate command queue, and the Pico acts on them within 1 ms. Only setpoints are delayed by the buffer. | §5 "A command" |
+
+To change the trade-off: a larger `stream_prefill` tolerates a less punctual host but adds
+latency (prefill × stream period). A shorter stream period (`set_stream_period()`) lowers
+latency but needs a host that can keep up. See §14 "Change timing constants" and "Tuning".
 
 ---
 

@@ -14,6 +14,9 @@ without digging through commits.
   stream playback, the state machine, homing, framing, the Pico layer, the Python client,
   tests, a cookbook for common changes, and the invariants to preserve.
 - README links to both.
+- `docs/ARCHITECTURE.md` §5: new subsection "Keeping pace: how the host and the Pico stay in
+  sync" (buffer diagram, send-vs-play timeline, and a question/answer table linking to the
+  detailed sections).
 - Added `docs/hardware/`: the kiichigo motherboard rev 2.0 schematic
   (`kiichigo_motherboard_rev2.0_schematic.pdf`) and `kiichigo_board.md`, which traces the
   signal chain for this implementation (host → Pico GPIO → drivers → motor and switch
