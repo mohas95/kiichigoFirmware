@@ -1,0 +1,3547 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Setpoint-streaming stepper motion control for the RP2040 / RP2350">
+      
+      
+      
+        <link rel="canonical" href="https://mohas95.github.io/kiichigoFirmware/ARCHITECTURE/">
+      
+      
+        <link rel="prev" href="../hardware/kiichigo_board/">
+      
+      
+        <link rel="next" href="../roadmap/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>Architecture - kiichigo motion</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="yellow">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#kiichigo_motion-architecture-and-maintainers-guide" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="kiichigo motion" class="md-header__button md-logo" aria-label="kiichigo motion" data-md-component="logo">
+      
+  <img src="../assets/images/logo-light.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            kiichigo motion
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Architecture
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="black" data-md-color-accent="yellow"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="black" data-md-color-accent="amber"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/mohas95/kiichigoFirmware" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mohas95/kiichigoFirmware
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../getting-started/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../concepts/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Concepts
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../guides/python-host/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../reference/configuration/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../hardware/kiichigo_board/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Hardware
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="./" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../roadmap/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Project
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="kiichigo motion" class="md-nav__button md-logo" aria-label="kiichigo motion" data-md-component="logo">
+      
+  <img src="../assets/images/logo-light.png" alt="logo">
+
+    </a>
+    kiichigo motion
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/mohas95/kiichigoFirmware" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    mohas95/kiichigoFirmware
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../getting-started/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/first-power-up/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    First power-up
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Simulator and tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../concepts/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Concepts
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Concepts
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/steppers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stepper motors and drivers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/microstepping/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Microstepping
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/speed-limits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    What limits speed
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/step-generation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Generating step pulses
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/motion-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Motion control and streaming
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../concepts/safety/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    States, limits and homing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/python-host/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Python host
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/library/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Using the library
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/tuning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tuning speed and acceleration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hardware
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Hardware
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hardware/kiichigo_board/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    kiichigo board
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-the-big-picture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. The big picture
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. The big picture">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The problem
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-split" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The split
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#five-design-principles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Five design principles
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-code-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Code map
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Code map">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#dependency-layers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dependency layers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cmake-targets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CMake targets
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-execution-contexts-and-who-owns-what" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Execution contexts and who owns what
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Execution contexts and who owns what">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ownership-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ownership table
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#which-motioncore-methods-may-be-called-from-where" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which MotionCore methods may be called from where
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-startup-sequence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Startup sequence
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-the-life-of-a-setpoint-and-a-command" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. The life of a setpoint and a command
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. The life of a setpoint and a command">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-setpoint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A setpoint
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-command-eg-enable" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A command (e.g. ENABLE)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#keeping-pace-how-the-host-and-the-pico-stay-in-sync" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keeping pace: how the host and the Pico stay in sync
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Project
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#1-the-big-picture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. The big picture
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="1. The big picture">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-problem" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The problem
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-split" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The split
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#five-design-principles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Five design principles
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-code-map" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Code map
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. Code map">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#dependency-layers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dependency layers
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cmake-targets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CMake targets
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-execution-contexts-and-who-owns-what" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Execution contexts and who owns what
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. Execution contexts and who owns what">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ownership-table" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ownership table
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#which-motioncore-methods-may-be-called-from-where" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which MotionCore methods may be called from where
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-startup-sequence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Startup sequence
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#5-the-life-of-a-setpoint-and-a-command" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. The life of a setpoint and a command
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="5. The life of a setpoint and a command">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-setpoint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A setpoint
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-command-eg-enable" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A command (e.g. ENABLE)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#keeping-pace-how-the-host-and-the-pico-stay-in-sync" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keeping pace: how the host and the Pico stay in sync
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/mohas95/kiichigoFirmware/edit/main/docs/ARCHITECTURE.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="kiichigo_motion-architecture-and-maintainers-guide">kiichigo_motion: Architecture and Maintainer's Guide<a class="headerlink" href="#kiichigo_motion-architecture-and-maintainers-guide" title="Permanent link">&para;</a></h1>
+<p>This guide explains <strong>how the code works and why it is built that way</strong>. It is written for
+whoever maintains this project. The README explains how to <em>use</em> it; this document explains
+how to <em>change</em> it without breaking it.</p>
+<p>This guide covers the generic library and how it is structured. Everything specific to the
+kiichigo board (schematic, pin map, the signal chain from host to motor connectors) is in
+<a href="../hardware/kiichigo_board/">hardware/kiichigo_board.md</a>.</p>
+<p>Read it in order the first time. Later, jump to the section you need. Sections 14 and 15
+(the cookbook and the invariants) are the ones to re-read before any change.</p>
+<p><strong>Contents</strong></p>
+<ol>
+<li><a href="#1-the-big-picture">The big picture</a></li>
+<li><a href="#2-code-map">Code map</a></li>
+<li><a href="#3-execution-contexts-and-who-owns-what">Execution contexts and who owns what</a></li>
+<li><a href="#4-startup-sequence">Startup sequence</a></li>
+<li><a href="#5-the-life-of-a-setpoint-and-a-command">The life of a setpoint and a command</a>, including <a href="#keeping-pace-how-the-host-and-the-pico-stay-in-sync">how the host and the Pico stay in sync</a></li>
+<li><a href="#6-the-step-generator-dda">The step generator (DDA)</a></li>
+<li><a href="#7-the-servo-loop">The servo loop</a></li>
+<li><a href="#8-stream-playback">Stream playback</a></li>
+<li><a href="#9-state-machine-limits-and-homing">State machine, limits and homing</a></li>
+<li><a href="#10-communication-framing-hostlink-cross-core-data">Communication: framing, HostLink, cross-core data</a></li>
+<li><a href="#11-pico-platform-layer">Pico platform layer</a></li>
+<li><a href="#12-python-host-package">Python host package</a></li>
+<li><a href="#13-tests-and-the-simulator">Tests and the simulator</a></li>
+<li><a href="#14-maintainers-cookbook">Maintainer's cookbook</a></li>
+<li><a href="#15-invariants-and-gotchas">Invariants and gotchas</a></li>
+<li><a href="#16-glossary">Glossary</a></li>
+</ol>
+<hr />
+<h2 id="1-the-big-picture">1. The big picture<a class="headerlink" href="#1-the-big-picture" title="Permanent link">&para;</a></h2>
+<h3 id="the-problem">The problem<a class="headerlink" href="#the-problem" title="Permanent link">&para;</a></h3>
+<p>A stepper motor moves one <em>step</em> each time its driver sees a rising edge on the STEP pin.
+Smooth motion therefore needs pulses with precise timing, often thousands per second,
+for several motors at once, while also watching limit switches and talking to a host
+computer. Planning motion for a robot (inverse kinematics, trajectories, reacting to sensors)
+needs floating-point power and flexibility that a microcontroller lacks.</p>
+<h3 id="the-split">The split<a class="headerlink" href="#the-split" title="Permanent link">&para;</a></h3>
+<p>The work is divided by what each side is good at:</p>
+<pre class="mermaid"><code>flowchart LR
+    subgraph HOST["Host computer (Python, ROS, ...)"]
+        direction TB
+        P["Planning&lt;br/&gt;IK, trajectories,&lt;br/&gt;teleop, sensors"]
+        C["kiichigo.Controller&lt;br/&gt;stream positions at 100 Hz"]
+        P --&gt; C
+    end
+    subgraph PICO["Pico (kiichigo_motion)"]
+        direction TB
+        S["Servo 1 kHz&lt;br/&gt;interpolate, enforce limits,&lt;br/&gt;homing, safety"]
+        G["Step generator 40 kHz&lt;br/&gt;STEP / DIR pulses"]
+        S --&gt; G
+    end
+    C -- "absolute joint positions&lt;br/&gt;(USB, binary frames)" --&gt; S
+    S -- "status, events, acks" --&gt; C
+    G --&gt; M(("motors"))
+    SW(("limit switches")) --&gt; S</code></pre>
+<ul>
+<li>The <strong>host</strong> decides <em>where</em> each joint should be, as a function of time.</li>
+<li>The <strong>Pico</strong> decides <em>how</em> to get there physically. It also owns <strong>everything safety
+  related</strong>, because the host is not real-time and can crash, lag, or be unplugged.</li>
+</ul>
+<p>This is the <strong>setpoint-streaming</strong> model, the same idea <code>ros2_control</code> hardware interfaces use.</p>
+<h3 id="five-design-principles">Five design principles<a class="headerlink" href="#five-design-principles" title="Permanent link">&para;</a></h3>
+<p>These explain most of the decisions in the code. When in doubt, follow them.</p>
+<ol>
+<li><strong>Absolute positions on the wire.</strong> A lost message costs one sample, never a permanent
+   offset. (The old firmware used relative moves, so every lost command was permanent drift.)</li>
+<li><strong>The real-time path is isolated.</strong> Core 1 does only motion. Nothing on core 0 (USB,
+   your code) can delay a step pulse or a limit-switch check.</li>
+<li><strong>The firmware never trusts the host's numbers.</strong> Every setpoint passes through velocity,
+   acceleration, soft-limit and switch checks before it can move a motor.</li>
+<li><strong>No locks, no heap.</strong> Cross-core communication uses fixed-size lock-free queues and a
+   seqlock. Nothing allocates memory after startup.</li>
+<li><strong>The core is portable.</strong> <code>MotionCore</code>, <code>HostLink</code> and the framing code include no Pico SDK
+   headers. They compile on a PC, which is how they are unit-tested and simulated.</li>
+</ol>
+<hr />
+<h2 id="2-code-map">2. Code map<a class="headerlink" href="#2-code-map" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kiichigoFirmware/
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>├── CMakeLists.txt                  top-level Pico project: lib + firmware
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>├── lib/kiichigo_motion/            ── THE LIBRARY ──
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>│   ├── CMakeLists.txt              targets kiichigo_motion_core / kiichigo_motion
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>│   ├── include/kiichigo/
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>│   │   ├── hal/                    interfaces the core needs from hardware
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>│   │   │   ├── StepperDriver.h       step_high/low, set_direction, set_enabled
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>│   │   │   ├── DigitalInput.h        read() -&gt; bool (switch pressed?)
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>│   │   │   └── ByteStream.h          read_byte / write (host transport)
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>│   │   ├── core/                   portable, no SDK
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>│   │   │   ├── Types.h               enums (State, Result, EventCode...), Setpoint, Command, Event, Status
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>│   │   │   ├── Config.h              ControllerConfig, JointConfig, HomingConfig
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>│   │   │   ├── MotionCore.h          the motion engine
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>│   │   │   ├── HostLink.h            protocol &lt;-&gt; MotionCore glue
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>│   │   │   ├── Protocol.h            message ids, ByteWriter/ByteReader
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>│   │   │   ├── Framing.h             COBS + CRC16 frames, FrameDecoder
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>│   │   │   ├── SpscQueue.h           lock-free ring buffer
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>│   │   │   └── Platform.h            KIICHIGO_HOT (RAM placement)
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>│   │   └── pico/                   Pico implementations of hal/ + runtime
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>│   │       ├── TB67S128FTG.h, StepDirDriver.h    StepperDriver implementations
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>│   │       ├── MCP23S17.h, Inputs.h              GPIO expander, DigitalInput implementations
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>│   │       ├── UsbCdcStream.h                    ByteStream over USB
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>│   │       └── Runtime.h                         launches core 1, runs the loops
+<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>│   └── src/core/*.cpp, src/pico/*.cpp
+<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>├── firmware/                       ── YOUR BOARD ──
+<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>│   ├── board_pins.h                pin numbers
+<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>│   └── main.cpp                    builds drivers/switches/config, calls pico::run()
+<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>├── host/python/kiichigo/           ── HOST SIDE ──
+<a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>│   ├── protocol.py                 mirror of Protocol.h + Framing
+<a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a>│   └── client.py                   Controller class
+<a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a>├── tests/                          native tests + kiichigo_sim
+<a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a>└── docs/
+<a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a>    ├── ARCHITECTURE.md             this file (generic library)
+<a id="__codelineno-0-34" name="__codelineno-0-34" href="#__codelineno-0-34"></a>    └── hardware/                   kiichigo board: schematic PDF + board guide
+</code></pre></div>
+<h3 id="dependency-layers">Dependency layers<a class="headerlink" href="#dependency-layers" title="Permanent link">&para;</a></h3>
+<p>Arrows point from "uses" to "used". <strong>Nothing below a layer may include anything above it.</strong>
+This rule is what keeps the core portable.</p>
+<pre class="mermaid"><code>flowchart TB
+    FW["firmware/main.cpp&lt;br/&gt;(board)"]
+    PICO["kiichigo/pico/*&lt;br/&gt;TB67S128FTG, MCP23S17, Inputs,&lt;br/&gt;UsbCdcStream, Runtime"]
+    LINK["core/HostLink"]
+    CORE["core/MotionCore"]
+    UTIL["core/Framing, Protocol,&lt;br/&gt;SpscQueue, Types, Config, Platform"]
+    HAL["hal/StepperDriver, DigitalInput, ByteStream&lt;br/&gt;(pure interfaces)"]
+    SDK[("Pico SDK")]
+
+    FW --&gt; PICO
+    FW --&gt; LINK
+    FW --&gt; CORE
+    PICO --&gt; HAL
+    PICO --&gt; LINK
+    PICO --&gt; CORE
+    PICO --&gt; SDK
+    LINK --&gt; CORE
+    LINK --&gt; UTIL
+    LINK --&gt; HAL
+    CORE --&gt; UTIL
+    CORE --&gt; HAL
+    UTIL --&gt; HAL</code></pre>
+<p><code>core/</code> and <code>hal/</code> must <strong>never</strong> include <code>pico/...</code> or SDK headers. The native test build
+would catch it, because it has no SDK.</p>
+<h3 id="cmake-targets">CMake targets<a class="headerlink" href="#cmake-targets" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>Contains</th>
+<th>Used by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kiichigo_motion_core</code></td>
+<td><code>src/core/*.cpp</code>, include path</td>
+<td>tests, sim, and indirectly everything</td>
+</tr>
+<tr>
+<td><code>kiichigo_motion</code></td>
+<td>core + <code>src/pico/*.cpp</code>, links <code>pico_stdlib</code>, <code>pico_multicore</code>, <code>hardware_spi</code>, <code>hardware_gpio</code>; defines <code>KIICHIGO_PLATFORM_PICO=1</code></td>
+<td>firmware</td>
+</tr>
+</tbody>
+</table>
+<p>Both are <code>INTERFACE</code> libraries (the Pico SDK convention). Their sources are compiled as
+part of the consuming executable, with its flags. That is why <code>KIICHIGO_PLATFORM_PICO</code> and
+<code>PICO_STDIO_USB_STDOUT_TIMEOUT_US</code> also reach the SDK's own sources.</p>
+<hr />
+<h2 id="3-execution-contexts-and-who-owns-what">3. Execution contexts and who owns what<a class="headerlink" href="#3-execution-contexts-and-who-owns-what" title="Permanent link">&para;</a></h2>
+<p>This is the single most important section for avoiding bugs. Code runs in <strong>three contexts</strong>:</p>
+<pre class="mermaid"><code>flowchart LR
+    subgraph C0["CORE 0 · thread · HostLink::poll()"]
+        RX["decode frames"]
+        TX["send ACK / EVENT / STATUS"]
+    end
+    subgraph C1L["CORE 1 · thread · servo_update() every 1 ms"]
+        SV["commands, switches, playback,&lt;br/&gt;homing, velocity shaping"]
+    end
+    subgraph C1I["CORE 1 · interrupt · step_tick() every 25 µs"]
+        ST["DDA, STEP/DIR pins"]
+    end
+
+    RX -- "setpoints_ (SPSC, 64)" --&gt; SV
+    RX -- "commands_ (SPSC, 16)" --&gt; SV
+    SV -- "events_ (SPSC, 32)" --&gt; TX
+    SV -- "status_ (seqlock)" --&gt; TX
+    SV -- "step_[i].rate (atomic)" --&gt; ST
+    ST -- "step_[i].count (atomic)" --&gt; SV</code></pre>
+<p>The step interrupt <strong>preempts</strong> the servo loop on core 1. They share a core but not the same
+moment in time: the servo can be interrupted between any two instructions.</p>
+<h3 id="ownership-table">Ownership table<a class="headerlink" href="#ownership-table" title="Permanent link">&para;</a></h3>
+<p>"Owner" means the only context allowed to <strong>write</strong> it.</p>
+<table>
+<thead>
+<tr>
+<th>Data (in <code>MotionCore</code>)</th>
+<th>Owner (writer)</th>
+<th>Readers</th>
+<th>How it's shared safely</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>step_[i].rate</code></td>
+<td>servo</td>
+<td>step ISR</td>
+<td><code>std::atomic&lt;int32_t&gt;</code>, a single 32-bit store/load</td>
+</tr>
+<tr>
+<td><code>step_[i].count</code>, <code>step_[i].phase</code>, <code>step_[i].dir</code></td>
+<td>step ISR</td>
+<td>servo (<code>position()</code>)</td>
+<td>atomic 32-bit values, read together with a retry loop (§7)</td>
+</tr>
+<tr>
+<td><code>step_[i].pulse/dir_valid</code></td>
+<td>step ISR</td>
+<td>nobody else</td>
+<td>private to the ISR</td>
+</tr>
+<tr>
+<td><code>js_[i]</code> (offset, v_cmd, hold, homed, switches, phase)</td>
+<td>servo</td>
+<td>servo</td>
+<td>single context</td>
+</tr>
+<tr>
+<td><code>state_</code>, <code>alarm_</code>, <code>enabled_</code>, playback fields</td>
+<td>servo</td>
+<td>servo</td>
+<td>single context</td>
+</tr>
+<tr>
+<td><code>setpoints_</code> queue</td>
+<td>core 0 pushes</td>
+<td>servo pops / peeks / clears</td>
+<td>SPSC; see §10.3</td>
+</tr>
+<tr>
+<td><code>commands_</code> queue</td>
+<td>core 0 pushes</td>
+<td>servo pops</td>
+<td>SPSC</td>
+</tr>
+<tr>
+<td><code>events_</code> queue</td>
+<td>servo pushes</td>
+<td>core 0 pops</td>
+<td>SPSC</td>
+</tr>
+<tr>
+<td><code>status_</code> + <code>status_seq_</code></td>
+<td>servo (<code>publish_status</code>)</td>
+<td>core 0 (<code>read_status</code>)</td>
+<td>seqlock; see §10.4</td>
+</tr>
+<tr>
+<td><code>stream_period_us_</code></td>
+<td>servo (<code>SetStreamPeriod</code>)</td>
+<td>servo, core 0 (INFO)</td>
+<td>atomic</td>
+</tr>
+<tr>
+<td><code>config_</code>, <code>joints_[]</code></td>
+<td>constructor only</td>
+<td>everyone</td>
+<td>immutable after <code>begin()</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>The rule:</strong> if you add a field, decide its owner and put it in this table. If two contexts
+must write it, redesign: route the change through a command (core 0 → core 1) or an event
+(core 1 → core 0).</p>
+<h3 id="which-motioncore-methods-may-be-called-from-where">Which <code>MotionCore</code> methods may be called from where<a class="headerlink" href="#which-motioncore-methods-may-be-called-from-where" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Context</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>begin()</code></td>
+<td>once, before the runtime starts</td>
+</tr>
+<tr>
+<td><code>step_tick()</code></td>
+<td><strong>only</strong> the step interrupt</td>
+</tr>
+<tr>
+<td><code>servo_update()</code></td>
+<td><strong>only</strong> the core 1 servo loop</td>
+</tr>
+<tr>
+<td><code>push_setpoint</code>, <code>push_command</code>, <code>pop_event</code>, <code>read_status</code>, <code>stream_period_us</code>, <code>setpoint_queue_level</code>, <code>joint_count</code>, <code>joint</code>, <code>config</code></td>
+<td>core 0 (host side)</td>
+</tr>
+</tbody>
+</table>
+<p>Calling a servo-side method from core 0 is a data race, even if it seems to work.</p>
+<hr />
+<h2 id="4-startup-sequence">4. Startup sequence<a class="headerlink" href="#4-startup-sequence" title="Permanent link">&para;</a></h2>
+<pre class="mermaid"><code>sequenceDiagram
+    autonumber
+    participant M as main() (core 0)
+    participant HW as drivers / MCP / inputs
+    participant MC as MotionCore
+    participant RT as pico::run()
+    participant C1 as core 1
+
+    M-&gt;&gt;M: stdio_init_all(), init_fan(), init_spi()
+    M-&gt;&gt;HW: construct TB67S128FTG x3 (pins out, STBY low = standby)
+    M-&gt;&gt;HW: construct MCP23S17, Mcp23s17Input x3 (SPI: IODIR, GPPU, IPOL)
+    M-&gt;&gt;MC: MotionCore(cfg, joints, 3), copies the config
+    M-&gt;&gt;MC: begin()
+    MC-&gt;&gt;MC: validate config (returns error string or nullptr)
+    MC-&gt;&gt;HW: set_enabled(false) on every driver
+    MC-&gt;&gt;MC: state = Disabled, publish_status()
+    M-&gt;&gt;RT: run(core, link)
+    RT-&gt;&gt;C1: multicore_launch_core1(core1_main)
+    C1-&gt;&gt;C1: alarm_pool_create_with_unused_hardware_alarm()
+    C1-&gt;&gt;C1: add repeating timer: step_tick every 25 µs
+    loop forever (core 1)
+        C1-&gt;&gt;MC: servo_update(t) every 1 ms
+    end
+    loop forever (core 0)
+        RT-&gt;&gt;RT: link.poll(time_us_64())
+    end</code></pre>
+<p>Points worth knowing:</p>
+<ul>
+<li><strong>Hardware objects are function-<code>static</code></strong> inside <code>main()</code>. Core 1 uses them forever, so they
+  must never be destroyed. They are not globals, because a global's constructor would run
+  before the SDK runtime has initialised the hardware.</li>
+<li><strong>The firmware boots Disabled.</strong> The TB67S128FTG constructor puts STBY low <em>before</em> anything
+  else, so motors are de-energised from the first microsecond.</li>
+<li>If <code>begin()</code> fails, the firmware never starts the runtime and blinks the fan.</li>
+<li>The firmware <strong>does not wait</strong> for a USB connection. The motion core runs regardless.</li>
+</ul>
+<hr />
+<h2 id="5-the-life-of-a-setpoint-and-a-command">5. The life of a setpoint and a command<a class="headerlink" href="#5-the-life-of-a-setpoint-and-a-command" title="Permanent link">&para;</a></h2>
+<h3 id="a-setpoint">A setpoint<a class="headerlink" href="#a-setpoint" title="Permanent link">&para;</a></h3>
+<pre class="mermaid"><code>sequenceDiagram
+    autonumber
+    participant Py as Python Controller
+    participant USB as USB CDC
+    participant HL as HostLink (core 0)
+    participant Q as setpoints_ queue
+    participant SV as servo (core 1, 1 kHz)
+    participant ISR as step ISR (core 1, 40 kHz)
+    participant D as driver pins
+
+    Py-&gt;&gt;USB: frame(SETPOINT seq, f32 x n)
+    USB-&gt;&gt;HL: bytes
+    HL-&gt;&gt;HL: FrameDecoder: COBS + CRC ok
+    HL-&gt;&gt;HL: length == 3 + 4n? all finite?
+    HL-&gt;&gt;Q: push_setpoint() (full: EVENT QUEUE_OVERFLOW)
+    Note over Q: waits here, prefill gives ~30 ms latency
+    SV-&gt;&gt;Q: pop at each segment boundary (every 10 ms)
+    SV-&gt;&gt;SV: interpolate -&gt; p_des, v_ff
+    SV-&gt;&gt;SV: tracking + clamps -&gt; v_cmd
+    SV-&gt;&gt;ISR: step_[i].rate = v_cmd x steps_per_unit x tick x 2^32
+    loop every 25 µs
+        ISR-&gt;&gt;ISR: phase += |rate|, overflow?
+        ISR-&gt;&gt;D: STEP high (one tick), count +/- 1
+    end
+    SV--&gt;&gt;HL: status_ (positions from count)
+    HL--&gt;&gt;Py: STATUS every 20 ms</code></pre>
+<p>There is <strong>no ACK per setpoint</strong>: at 100 Hz that would double the traffic. The host learns
+what happened from <code>STATUS.last_seq</code> (newest setpoint consumed) and <code>STATUS.queue_level</code>,
+and from EVENTs if something goes wrong.</p>
+<h3 id="a-command-eg-enable">A command (e.g. ENABLE)<a class="headerlink" href="#a-command-eg-enable" title="Permanent link">&para;</a></h3>
+<pre class="mermaid"><code>sequenceDiagram
+    autonumber
+    participant Py as Python
+    participant HL as HostLink (core 0)
+    participant SV as servo (core 1)
+
+    Py-&gt;&gt;HL: frame(ENABLE 1)
+    HL-&gt;&gt;HL: parse into Command{type, arg}
+    HL-&gt;&gt;SV: push_command() (full: ACK QUEUE_FULL now)
+    Note over SV: next servo cycle (&lt;= 1 ms)
+    SV-&gt;&gt;SV: handle_command(): state checks, act
+    SV-&gt;&gt;HL: events_.push(Ack{ENABLE, OK})
+    SV-&gt;&gt;SV: ... rest of the cycle ..., publish_status()
+    HL-&gt;&gt;Py: ACK(ENABLE, OK)
+    HL-&gt;&gt;Py: STATUS (may still predate the command!)
+    HL-&gt;&gt;Py: STATUS (guaranteed to reflect it)</code></pre>
+<p><strong>Why commands execute on core 1, not core 0:</strong> state checks such as "HOME is only allowed
+when Idle" must be atomic with the state change. If core 0 checked the state and core 1
+changed it a microsecond later, the check would be stale. Executing everything on the
+state's owner makes this race impossible.</p>
+<p><strong>Why the Python client waits for two STATUS frames after an ACK:</strong> the servo pushes the ACK
+in the <em>middle</em> of its cycle and publishes the status at the <em>end</em>. Core 0 might send the ACK
+and then read a status snapshot from before the command. The second STATUS frame after the
+ACK is always newer. (<code>Controller._command</code> does this.)</p>
+<h3 id="keeping-pace-how-the-host-and-the-pico-stay-in-sync">Keeping pace: how the host and the Pico stay in sync<a class="headerlink" href="#keeping-pace-how-the-host-and-the-pico-stay-in-sync" title="Permanent link">&para;</a></h3>
+<p><strong>The host and the Pico never synchronise their clocks, and there is no handshake per
+setpoint.</strong> The Pico's own clock sets the pace. Between them sits a buffer, and the only job
+of the host is to keep that buffer from running dry or overflowing.</p>
+<p>Think of a water tank: the host pours setpoints in at the top whenever it gets to them. The
+Pico drains exactly one out of the bottom every 10.000 ms, timed by its own crystal. The
+STATUS frames work like a level gauge the host watches.</p>
+<pre class="mermaid"><code>flowchart LR
+    H["Host (Python)&lt;br/&gt;sends about every 10 ms"]
+    BUF["Setpoint buffer&lt;br/&gt;(64 slots, first in first out)&lt;br/&gt;─────────&lt;br/&gt;#44 newest&lt;br/&gt;#43&lt;br/&gt;#42 next out"]
+    P["Pico playback&lt;br/&gt;takes one every 10 ms&lt;br/&gt;(its own clock)"]
+    H -- "SETPOINT frames&lt;br/&gt;(seq + positions)" --&gt; BUF
+    BUF --&gt; P
+    P -. "STATUS every 20 ms:&lt;br/&gt;queue_level, last_seq" .-&gt; H</code></pre>
+<p>Here is what it looks like over time. The host's sends are irregular (USB delivers in bursts,
+and an OS can pause a process for a few ms). The Pico takes setpoints out at exact 10 ms
+intervals no matter what:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>time (ms)   0    10   20   30   40   50   60   70   80   90   100
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>            |----|----|----|----|----|----|----|----|----|----|
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>host sends  #0   #1  #2    #3   #4  #5     #6  #7   #8  #9
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>Pico takes            #0   #1   #2   #3   #4   #5   #6   #7   #8
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>waiting     1    1    2    1    2    2    1    2    2    2    1
+</code></pre></div>
+<ul>
+<li>
+<h1 id="1-2-were-sent-8-ms-apart-5-6-14-ms-apart-the-pico-still-takes-each-one-exactly">1 → #2 were sent 8 ms apart, #5 → #6 14 ms apart. The Pico still takes each one exactly<a class="headerlink" href="#1-2-were-sent-8-ms-apart-5-6-14-ms-apart-the-pico-still-takes-each-one-exactly" title="Permanent link">&para;</a></h1>
+  10 ms after the previous, so <strong>sending jitter never reaches the motors</strong>.</li>
+<li>Playback starts once <code>stream_prefill</code> (3) setpoints are queued, here at 19 ms, so it
+  begins at the next servo cycle (20 ms). The Pico takes a setpoint out at the <em>start</em> of the
+  10 ms segment that moves toward it, so the joint arrives at #0's position at 30 ms. That
+  ~30 ms is the price of the buffer: the delay between the host choosing a position and the
+  motor reaching it.</li>
+</ul>
+<p>How each part works:</p>
+<table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Answer</th>
+<th>Details</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>How does the Pico know which setpoint is which?</td>
+<td>By <strong>order</strong>, not by time. Each setpoint carries a sequence number (<code>seq</code>) and the buffer is first-in-first-out. Setpoint #42 isn't tied to a particular Pico loop, only to its place in line.</td>
+<td>§10.3 (the queue), §5 "A setpoint"</td>
+</tr>
+<tr>
+<td>Who decides when the next one is used?</td>
+<td><strong>The Pico.</strong> <code>run_playback()</code> takes the next setpoint every time 10 ms of <em>its own</em> time has passed.</td>
+<td>§8 "Segments"</td>
+</tr>
+<tr>
+<td>How does the host know what was played?</td>
+<td>Every STATUS frame carries <code>last_seq</code> (the newest setpoint taken out) and <code>queue_level</code> (how many are waiting). There is no per-setpoint ACK.</td>
+<td>§5 "A setpoint", §10.2</td>
+</tr>
+<tr>
+<td>What stops the buffer from slowly draining or overflowing?</td>
+<td>The PC's clock and the Pico's crystal never tick at exactly the same rate (tens of ppm apart). <code>Controller.stream()</code> nudges its sending pace by 0.5 % per setpoint above or below a target level of <code>prefill + 1</code>, so over a long stream the level settles around 4.</td>
+<td>§12 "<code>stream()</code>"</td>
+</tr>
+<tr>
+<td>What if setpoints stop arriving?</td>
+<td>Buffer empty → hold the last position (<code>STREAM_UNDERRUN</code>). Still empty after 100 ms → brake to a stop (<code>WATCHDOG_STOP</code>).</td>
+<td>§8 "Underrun, watchdog, drain"</td>
+</tr>
+<tr>
+<td>Does STOP have to wait in the buffer?</td>
+<td><strong>No.</strong> Commands (STOP, ESTOP, HOME, …) travel in a separate command queue, and the Pico acts on them within 1 ms. Only setpoints are delayed by the buffer.</td>
+<td>§5 "A command"</td>
+</tr>
+</tbody>
+</table>
+<p>To change the trade-off: a larger <code>stream_prefill</code> tolerates a less punctual host but adds
+latency (prefill × stream period). A shorter stream period (<code>set_stream_period()</code>) lowers
+latency but needs a host that can keep up. See §14 "Change timing constants" and "Tuning".</p>
+<hr />
+<h2 id="6-the-step-generator-dda">6. The step generator (DDA)<a class="headerlink" href="#6-the-step-generator-dda" title="Permanent link">&para;</a></h2>
+<p><code>MotionCore::step_tick()</code> runs every <code>step_period_us</code> (25 µs, i.e. 40 kHz) in an interrupt on
+core 1. It is <strong>integer-only</strong>: no floats, no division, no logging. The RP2040 has no FPU,
+and the code must finish well inside 25 µs for all joints.</p>
+<h3 id="the-idea-a-phase-accumulator">The idea: a phase accumulator<a class="headerlink" href="#the-idea-a-phase-accumulator" title="Permanent link">&para;</a></h3>
+<p>Each joint has a 32-bit unsigned accumulator <code>phase</code>. Every tick, the joint's <em>rate</em> is added to
+it. When it <strong>wraps past 2³²</strong>, that's one step. So the step frequency is exactly
+proportional to the rate. The accumulator starts at <strong>half a step</strong> (2³¹), so the first step
+fires after half a step of commanded travel (see "Sub-step position" below):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>steps per tick = |rate| / 2^32
+</code></pre></div>
+<p>Picture a wheel with 2³² positions turning by <code>rate</code> each tick; one step per full revolution.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>phase   ▲ 2^32 ┤        /|        /|        /|
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>        │      │      /  |      /  |      /  |
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>        │      │    /    |    /    |    /    |
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>        │      │  /      |  /      |  /      |
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>        │    0 ┼/────────┴/────────┴/────────┴──▶ ticks
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>STEP    │      ┌┐        ┌┐        ┌┐
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>        │   ───┘└────────┘└────────┘└──────────
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>                 ^ wrap = step (pin high for exactly one tick)
+</code></pre></div>
+<h3 id="from-velocity-to-rate-done-in-the-servo-write_rate">From velocity to rate (done in the servo, <code>write_rate</code>)<a class="headerlink" href="#from-velocity-to-rate-done-in-the-servo-write_rate" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>steps_per_tick = v_cmd [units/s] x steps_per_unit [steps/unit] x step_period_us x 1e-6 [s]
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>rate           = steps_per_tick x 2^32        (signed; sign = direction)
+</code></pre></div>
+<p><strong>Worked example, x axis at 100 mm/s</strong> (1/16 microstepping):
+<code>steps_per_unit</code> = 200 × 16 / 60 = 53.33 steps/mm, so 5333 steps/s.
+steps_per_tick = 5333 × 25e-6 = 0.1333, rate = 0.1333 × 2³² ≈ 572,662,306.
+The phase wraps every 7.5 ticks on average, so steps come alternately 7 and 8 ticks apart
+(175 / 200 µs). The fractional part carries over in the accumulator, so the <em>average</em> rate is
+exact even though individual intervals are quantised to ticks (this quantisation is the timing
+jitter, at most 25 µs).</p>
+<h3 id="sub-step-position">Sub-step position<a class="headerlink" href="#sub-step-position" title="Permanent link">&para;</a></h3>
+<p>The accumulator also tells us <strong>how far the joint has got toward its next step</strong>. The servo
+uses that, so it sees a smooth position instead of one that jumps a whole step at a time:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>sub-step fraction = (phase - 2^31) / 2^32        in [-0.5, +0.5), sign flipped when moving backwards
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>position          = (count + offset + fraction) / steps_per_unit
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>commanded position   ───────────────────────────────▶  (smooth, what the servo sees)
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>                          |         |         |
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>steps fire at         n+0.5     n+1.5     n+2.5        (the half-step boundaries)
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>physical step         n    │ n+1     │ n+2     │ n+3   (= commanded position rounded)
+</code></pre></div>
+<p>Because the phase starts at half a step, a step fires exactly when the commanded position
+crosses a half-step boundary. <strong>The motor's physical step is always the commanded position
+rounded to the nearest step</strong>, and the reported position is never more than half a step from it.</p>
+<p>On a <strong>direction change</strong> the ISR sets <code>phase = -phase</code> (two's complement). That mirrors the
+progress around the current step, so the sub-step position is continuous through a reversal,
+and the next step in the new direction again fires at a half-step boundary. (An earlier version
+reset the phase instead; the half-step jump this caused showed up as acceleration spikes at
+every reversal.)</p>
+<h3 id="the-per-tick-algorithm">The per-tick algorithm<a class="headerlink" href="#the-per-tick-algorithm" title="Permanent link">&para;</a></h3>
+<pre class="mermaid"><code>flowchart TD
+    A([tick, for each joint]) --&gt; B{pulse high&lt;br/&gt;from last tick?}
+    B -- yes --&gt; C[step_low&lt;br/&gt;pulse = false]
+    B -- no --&gt; D
+    C --&gt; D{rate == 0?}
+    D -- yes --&gt; Z([next joint])
+    D -- no --&gt; E{direction differs&lt;br/&gt;from DIR pin?}
+    E -- yes --&gt; F[set_direction, phase = -phase&lt;br/&gt;skip stepping this tick&lt;br/&gt;= DIR setup time]
+    F --&gt; Z
+    E -- no --&gt; G["phase += |rate|"]
+    G --&gt; H{wrapped?}
+    H -- no --&gt; Z
+    H -- yes --&gt; I[step_high, pulse = true&lt;br/&gt;count += +/-1]
+    I --&gt; Z</code></pre>
+<h3 id="timing-guarantees-and-why-they-hold">Timing guarantees (and why they hold)<a class="headerlink" href="#timing-guarantees-and-why-they-hold" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>tick:      0     1     2     3     4     5     6
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>DIR   ─────┐                 (direction change)
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>           └───────────────────────────────────
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>STEP  ___________╱╲_____╱╲__________________
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>           ^     ^     ^
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>           |     |     step 2 (needs &gt;= 2 ticks after step 1)
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>           |     step 1: first tick after DIR changed
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>           DIR set; no step allowed this tick
+</code></pre></div>
+<ul>
+<li><strong>Pulse width = exactly one tick (25 µs).</strong> High on one tick, low on the next. The
+  TB67S128FTG needs far less, so there is plenty of margin.</li>
+<li><strong>DIR setup time ≥ one tick.</strong> After changing DIR the code <code>continue</code>s, so the earliest
+  step comes on the next tick.</li>
+<li><strong>A step can't be missed during the low tick.</strong> The accumulator still advances on the tick
+  that lowers the pin. Could it wrap on that tick too? <code>begin()</code> guarantees
+  <code>|steps_per_tick| ≤ 0.5</code>, i.e. <code>|rate| ≤ 2³¹</code>. After a wrap, <code>phase &lt; |rate|</code>, so after
+  one more add <code>phase &lt; 2·|rate| ≤ 2³²</code>: <strong>no wrap is possible on two consecutive ticks</strong>.
+  A direction change can leave the mirrored phase close to 2³², so the first step in the new
+  direction may come on the very next tick. That's fine: the DIR-change tick itself had no
+  step, and after that wrap the argument above applies again.
+  The pin is never asked to go high on the tick it goes low.</li>
+<li><strong>Maximum step rate</strong> = one step per two ticks = 1 / (2 × 25 µs) = <strong>20 kHz per joint</strong>.
+  <code>begin()</code> rejects a <code>max_velocity</code> that would need more.</li>
+</ul>
+<h3 id="why-one-generator-for-all-joints">Why one generator for all joints<a class="headerlink" href="#why-one-generator-for-all-joints" title="Permanent link">&para;</a></h3>
+<p>All joints step on the same tick grid, from the same clock. Their relative timing can't
+drift, and a joint never has to "catch up" with another. The old design (one repeating
+timer plus one one-shot alarm per step per motor) had independent timers and could run out
+of alarm slots.</p>
+<h3 id="why-its-in-ram">Why it's in RAM<a class="headerlink" href="#why-its-in-ram" title="Permanent link">&para;</a></h3>
+<p><code>step_tick</code>, the timer callback and the drivers' <code>step_high/step_low/set_direction</code> carry
+<code>KIICHIGO_HOT</code> / <code>__not_in_flash_func</code>, so they're linked into SRAM (addresses <code>0x2000xxxx</code>;
+check with <code>arm-none-eabi-nm</code>). Code in flash runs through a cache shared by both cores, and
+a cache miss caused by core 0's USB code could stretch a tick.</p>
+<hr />
+<h2 id="7-the-servo-loop">7. The servo loop<a class="headerlink" href="#7-the-servo-loop" title="Permanent link">&para;</a></h2>
+<p><code>MotionCore::servo_update(now_us)</code> runs every 1 ms on core 1. In one paragraph: <strong>it decides,
+for every joint, the velocity to command for the next millisecond</strong>, and turns that into the
+<code>rate</code> the step ISR uses.</p>
+<h3 id="order-of-operations">Order of operations<a class="headerlink" href="#order-of-operations" title="Permanent link">&para;</a></h3>
+<pre class="mermaid"><code>flowchart TD
+    S([servo_update]) --&gt; CMD["1. drain commands_ -&gt; handle_command()&lt;br/&gt;(state changes, ACKs)"]
+    CMD --&gt; DROP["1b. not Idle/Running?&lt;br/&gt;discard setpoints (report once)"]
+    DROP --&gt; SW["2. update_switches()&lt;br/&gt;(read + debounce)"]
+    SW --&gt; POS["3. p_act[i] = position(i)&lt;br/&gt;(steps + sub-step fraction)"]
+    POS --&gt; ST{"4. per state:&lt;br/&gt;choose mode + target"}
+    ST -- "Disabled / Alarm" --&gt; HALT["Halt all"]
+    ST -- Idle --&gt; IDLE["Track(hold)&lt;br/&gt;try_start_stream()"]
+    ST -- Running --&gt; RUN["run_playback()&lt;br/&gt;Track(interpolated, v_ff)"]
+    ST -- Stopping --&gt; STOP["Velocity(0)"]
+    ST -- Homing --&gt; HOME["run_homing()&lt;br/&gt;per-joint phase machine"]
+    HALT --&gt; SHAPE
+    IDLE --&gt; SHAPE
+    RUN --&gt; SHAPE
+    STOP --&gt; SHAPE
+    HOME --&gt; SHAPE
+    SHAPE["5. per joint: velocity shaping&lt;br/&gt;(tracking, clamps, switches, accel)"] --&gt; RATE["6. write_rate(i) for all joints"]
+    RATE --&gt; DONE{"7. Stopping and&lt;br/&gt;all v_cmd == 0?"}
+    DONE -- yes --&gt; IDL["enter_idle()&lt;br/&gt;EVENT STOPPED"]
+    DONE -- no --&gt; PUB
+    IDL --&gt; PUB["8. publish_status()"]</code></pre>
+<h3 id="the-three-joint-modes">The three joint modes<a class="headerlink" href="#the-three-joint-modes" title="Permanent link">&para;</a></h3>
+<p>Step 4 assigns every joint one of three modes:</p>
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Input</th>
+<th>Used by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Track</strong></td>
+<td>target position <code>p_des</code> + feed-forward velocity <code>v_ff</code></td>
+<td>Idle (hold), Running (stream), homing MoveOff, joints not being homed</td>
+</tr>
+<tr>
+<td><strong>Velocity</strong></td>
+<td>target velocity <code>v_tgt</code></td>
+<td>Stopping (0), homing seek / back-off / locate / decelerate</td>
+</tr>
+<tr>
+<td><strong>Halt</strong></td>
+<td>none: <code>v_cmd = 0</code> immediately</td>
+<td>Disabled, Alarm</td>
+</tr>
+</tbody>
+</table>
+<h3 id="step-5-in-detail-the-velocity-shaping-pipeline">Step 5 in detail: the velocity-shaping pipeline<a class="headerlink" href="#step-5-in-detail-the-velocity-shaping-pipeline" title="Permanent link">&para;</a></h3>
+<p>Every joint in Track or Velocity mode passes through this chain. <strong>The order matters</strong>, and
+each stage exists for a reason:</p>
+<pre class="mermaid"><code>flowchart LR
+    A["Track:&lt;br/&gt;v = v_ff + corr(e)&lt;br/&gt;Velocity:&lt;br/&gt;v = v_tgt"] --&gt; B["clamp&lt;br/&gt;+/- max_velocity"]
+    B --&gt; C["soft-limit braking&lt;br/&gt;(if homed)"]
+    C --&gt; D{"moving into a&lt;br/&gt;pressed switch?"}
+    D -- "yes, Running /&lt;br/&gt;Stopping / homing" --&gt; AL["enter_alarm()&lt;br/&gt;LIMIT_SWITCH"]
+    D -- "yes, Idle" --&gt; BL["v_cmd = 0&lt;br/&gt;(blocked)"]
+    D -- no --&gt; E["acceleration limit:&lt;br/&gt;v_cmd += clamp(v - v_cmd, +/-a*dt)"]
+    E --&gt; F["v_cmd"]</code></pre>
+<h4 id="a-the-tracking-law-track-mode">(a) The tracking law (Track mode)<a class="headerlink" href="#a-the-tracking-law-track-mode" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>e    = p_des - p_act                              position error (units; p_act includes the sub-step fraction)
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>corr = sign(e) x min( Kp x |e| , sqrt(2 x 0.8 x a_max x |e|) )
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>v    = v_ff + corr
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>settle: if v_ff == 0 and |e| &lt; 0.5 step and |v|, |v_cmd| &lt; 1 step/s:   v = v_cmd = 0
+</code></pre></div>
+<ul>
+<li><strong><code>v_ff</code> (feed-forward)</strong> is the slope of the current stream segment. When tracking well,
+  this term does almost all the work, and the error stays near zero.</li>
+<li><strong><code>Kp x |e|</code></strong> is a proportional correction (<code>position_gain</code>, default 50/s): an error of 1 mm
+  adds 50 mm/s. It dominates for small errors.</li>
+<li><strong><code>sqrt(2 x 0.8 x a_max x |e|)</code></strong> is the speed from which you can brake to a stop in exactly
+  <code>|e|</code> using 80 % of max acceleration (from v² = 2·a·d). It dominates for big errors and
+  prevents overshoot: a pure P-controller with an acceleration limit would overshoot and
+  oscillate on large moves. The 20 % margin absorbs the 1 ms discretisation.</li>
+<li>The crossover is at <code>|e| = 1.6 a_max / Kp²</code>. For x (a = 300) that's 0.19 mm.</li>
+<li><strong>Why <code>p_act</code> includes the sub-step fraction.</strong> With whole steps only, every step changes
+  <code>e</code> by a full step, and <code>Kp x e</code> jumps with it: 3.75 mm/s per step on x at quarter-stepping.
+  The acceleration limit turned those jumps into full-acceleration bursts, about every 10 ms
+  during acceleration and deceleration. That was the source of the "grinding" motor noise in
+  0.2.0. With the fraction, <code>e</code> changes smoothly.</li>
+<li><strong>Settle rule.</strong> Holding a fixed target (no feed-forward), the correction decays
+  exponentially toward zero and would never quite reach it. Once the joint is within half a
+  step and slower than 1 step/s, the velocity is set to exactly zero. That's a negligible
+  velocity jump, and it lets "at rest" mean <code>v_cmd == 0</code>, which homing, STOP and the Python
+  client rely on. The motor then sits on the step nearest the target (see §6). Being measured
+  smoothly, the joint can't hunt between two steps, so the old 0.6-step deadband is gone.</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>corr (units/s)
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>   ▲            Kp·|e|   ╱
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>   │                    ╱   ← P line (steep)
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>   │                   ╱
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>   │               ___╱________  sqrt(1.6·a·|e|)   ← braking curve (flatter)
+<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>   │          __--  ╱
+<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a>   │      _--      ╱
+<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a>   │   _-    min() = the lower of the two
+<a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a>   │ _/
+<a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a>   └────────────────────────────▶ |e|
+</code></pre></div>
+<h4 id="b-soft-limit-braking">(b) Soft-limit braking<a class="headerlink" href="#b-soft-limit-braking" title="Permanent link">&para;</a></h4>
+<p>When a joint is homed and <code>soft_limits</code> is on:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>moving +:  v &lt;= sqrt(2 x a_max x max(max_position - p_act, 0))
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>moving -:  v &gt;= -sqrt(2 x a_max x max(p_act - min_position, 0))
+</code></pre></div>
+<p>This is the fastest speed from which the joint can still stop <em>at</em> the limit. Setpoints are
+also clamped into the limits (§8), so this is a second, physical layer of protection: it
+works even in Velocity mode (e.g. Stopping).</p>
+<h4 id="c-switch-check">(c) Switch check<a class="headerlink" href="#c-switch-check" title="Permanent link">&para;</a></h4>
+<p><code>into_min = min_switch exists &amp;&amp; min_on &amp;&amp; (v &lt; 0 || v_cmd &lt; 0)</code>, and the same for max.</p>
+<ul>
+<li>It checks both the <em>new</em> velocity <code>v</code> and the <em>current</em> <code>v_cmd</code>, so a joint still coasting
+  into a switch is caught even if the new target points away.</li>
+<li>During homing, the joint's <strong>own homing switch</strong> is ignored here (<code>ignore_min/ignore_max</code>),
+  because the homing sequence deliberately drives into it.</li>
+<li>Outcome by state: <strong>Running, Stopping or homing this joint → alarm</strong> (everything halts).
+  <strong>Idle, or a joint not being homed → just blocked</strong> (<code>v_cmd = 0</code>). This lets you rest on a
+  switch, or start a stream that moves away from it.</li>
+</ul>
+<h4 id="d-acceleration-limit">(d) Acceleration limit<a class="headerlink" href="#d-acceleration-limit" title="Permanent link">&para;</a></h4>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>v_cmd += clamp(v - v_cmd, -a_max x dt, +a_max x dt)        dt = servo period
+</code></pre></div>
+<p>This is the last stage, so <strong>no path can produce a velocity jump</strong> (except Halt/alarm,
+which deliberately stop dead). This one line is why the controller is safe against any
+setpoint the host sends.</p>
+<h3 id="positions-count-offset-fraction">Positions: <code>count + offset + fraction</code><a class="headerlink" href="#positions-count-offset-fraction" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>p_act = (step_[i].count + js_[i].offset_steps + sub-step fraction) / steps_per_unit      (position())
+</code></pre></div>
+<ul>
+<li><code>count</code> is the raw step counter, and the fraction comes from <code>phase</code> and <code>dir</code> (§6). Only
+  the ISR changes them. The step interrupt can fire <em>while</em> the servo reads them, so
+  <code>position()</code> reads count, dir and phase, then re-reads count and dir and retries if either
+  changed. A step or direction change in the middle of the read can't produce a position that
+  is off by a step.</li>
+<li><code>offset_steps</code> is owned by the servo. <strong>Setting a position</strong> (homing, <code>SET_POSITION</code>)
+  only changes the offset, choosing the whole-step value that puts <code>position()</code> within half
+  a step of the requested value. The ISR's state is never touched, so there is no race with
+  the interrupt.</li>
+<li>STATUS reports this same <code>position()</code>, so the host and the servo always agree. The motor is
+  physically on the nearest whole step.</li>
+<li>A negative <code>steps_per_unit</code> inverts the joint everywhere automatically: positive units →
+  negative rate → DIR low.</li>
+</ul>
+<h3 id="the-homed-flag">The <code>homed</code> flag<a class="headerlink" href="#the-homed-flag" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Set by</th>
+<th>Cleared by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>homing completes for that joint</td>
+<td><code>HOME</code> starts on that joint</td>
+</tr>
+<tr>
+<td><code>SET_POSITION</code></td>
+<td>disabling (if <code>clear_homed_on_disable</code>)</td>
+</tr>
+<tr>
+<td></td>
+<td>an alarm while the joint was moving (abrupt stop may lose steps)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>STOP</code> or alarm during homing</td>
+</tr>
+</tbody>
+</table>
+<p>Soft limits and <code>requires_homing</code> both depend on it.</p>
+<hr />
+<h2 id="8-stream-playback">8. Stream playback<a class="headerlink" href="#8-stream-playback" title="Permanent link">&para;</a></h2>
+<h3 id="segments">Segments<a class="headerlink" href="#segments" title="Permanent link">&para;</a></h3>
+<p>Setpoints arrive every <code>stream_period</code> (T = 10 ms). The servo runs 10× faster, so between
+the previous setpoint (<code>seg_from_</code>) and the next one (<code>seg_to_</code>) it follows a <strong>monotone cubic
+Hermite curve</strong>, using <code>seg_t_</code> (time into the segment). Position <em>and velocity</em> are
+continuous from one segment to the next:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>position                                            ● = setpoints (every T = 10 ms)
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>   ▲                                  ●             ─ = p_des, evaluated every 1 ms
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>   │                          _.-‾‾‾‾
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a>   │                 ●  _.-‾‾‾                      velocity at each setpoint (the tangents u)
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>   │          _.-‾‾‾‾                               is chosen from the slopes on either side,
+<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a>   │   ●_.-‾‾‾                                      so there are no corners
+<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a>   └───┼─────────┼─────────┼─────────┼──▶ time
+<a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a>       │  seg A  │  seg B  │  seg C  │
+</code></pre></div>
+<p>The curve between two setpoints is defined by their positions and a <strong>velocity (tangent) at
+each end</strong>. <code>begin_segment()</code> fixes both when the segment starts:</p>
+<ul>
+<li><strong>Start velocity</strong> = the previous segment's end velocity. This guarantees continuity.</li>
+<li><strong>End velocity</strong> = from the slopes either side of the new setpoint: <code>slope_in</code> (this
+  segment) and <code>slope_out</code> (toward the <em>next</em> queued setpoint, peeked from the buffer, which
+  prefill normally keeps non-empty). It uses Fritsch–Carlson limiting: zero at a peak or
+  valley, or next to a flat segment; otherwise the average slope, capped at 3× the smaller one.
+  If no next setpoint is queued, the end velocity is 0 (plan to arrive at rest).</li>
+</ul>
+<p>Two properties matter:</p>
+<ul>
+<li><strong>No corners → no acceleration chatter.</strong> Linear interpolation (0.2.0) made the feed-forward
+  velocity a staircase that changed every 10 ms. Combined with whole-step feedback (§7), that
+  produced the 100 Hz bang-bang acceleration heard as grinding.</li>
+<li><strong>Monotone → never overshoots a setpoint.</strong> A plain spline (Catmull-Rom) was tried first. It
+  swung slightly <em>backwards</em> when starting from rest, which drove a joint resting on a limit
+  switch into it and raised an alarm (caught by <code>limit_switch_alarm_and_escape</code>). Fritsch–Carlson
+  tangents keep the curve between neighbouring setpoints.</li>
+</ul>
+<p>Tangents are fixed when a segment starts, so a setpoint arriving mid-segment can't bend the
+curve being played.</p>
+<p><code>run_playback()</code> each servo cycle:</p>
+<ol>
+<li><code>seg_t_ += dt</code>.</li>
+<li><strong>While</strong> <code>seg_t_ &gt;= T</code>: pop the next setpoint. If there is one, <code>begin_segment()</code> shifts
+   the segment (<code>from = to</code>, <code>to = new</code>, <code>seg_t_ -= T</code>) and computes the end tangent, and
+   <code>last_seq_</code> is updated. If the buffer is empty, see underrun below.</li>
+<li>Evaluate the Hermite curve at <code>t = seg_t_ / T</code>: <code>p_des = from + h01·Δ + h10·u_from·T + h11·u_to·T</code>,
+   and <code>v_ff</code> is its derivative.</li>
+</ol>
+<p>The <code>while</code> (not <code>if</code>) lets playback catch up if more than one boundary passed in one cycle.</p>
+<h3 id="starting-a-stream-try_start_stream-in-idle">Starting a stream (<code>try_start_stream</code>, in Idle)<a class="headerlink" href="#starting-a-stream-try_start_stream-in-idle" title="Permanent link">&para;</a></h3>
+<pre class="mermaid"><code>flowchart TD
+    A([Idle, servo cycle]) --&gt; B{setpoints_ empty?}
+    B -- yes --&gt; Z([stay Idle])
+    B -- no --&gt; C["start prefill timer (first time)"]
+    C --&gt; D{"size &gt;= prefill&lt;br/&gt;OR draining&lt;br/&gt;OR waited prefill x T?"}
+    D -- no --&gt; Z
+    D -- yes --&gt; E{"every requires_homing&lt;br/&gt;joint homed?"}
+    E -- no --&gt; R1["flush, EVENT&lt;br/&gt;SETPOINT_REJECTED(NOT_HOMED)"]
+    E -- yes --&gt; F{"first setpoint within&lt;br/&gt;max_start_error of p_act?&lt;br/&gt;(after soft-limit clamp)"}
+    F -- no --&gt; R2["flush, EVENT&lt;br/&gt;SETPOINT_REJECTED(START_TOO_FAR)"]
+    F -- yes --&gt; G["seg_to = hold position&lt;br/&gt;seg_t = T (pop immediately)&lt;br/&gt;state = Running&lt;br/&gt;EVENT STREAM_STARTED"]
+    G --&gt; H["run_playback() in the same cycle"]</code></pre>
+<ul>
+<li><strong>Prefill</strong> (default 3) buffers 30 ms before moving. USB delivers frames in bursts and a
+  desktop OS can stall a process for several ms, so the buffer absorbs that jitter. The
+  measured end-to-end latency in the tests is ~29 ms.</li>
+<li><strong>The "waited prefill × T" escape</strong> means a host that sends only one or two setpoints
+  still gets them played.</li>
+<li>The <strong>first segment</strong> runs from the current hold position to the first setpoint, so there is
+  no jump.</li>
+</ul>
+<h3 id="underrun-watchdog-drain">Underrun, watchdog, drain<a class="headerlink" href="#underrun-watchdog-drain" title="Permanent link">&para;</a></h3>
+<pre class="mermaid"><code>stateDiagram-v2
+    direction LR
+    [*] --&gt; Playing
+    Playing --&gt; Underrun: boundary reached,&lt;br/&gt;buffer empty,&lt;br/&gt;not draining
+    Underrun --&gt; Playing: setpoint arrives
+    Underrun --&gt; Stopping: empty for&lt;br/&gt;watchdog_timeout&lt;br/&gt;(EVENT WATCHDOG_STOP)
+    Playing --&gt; Idle: boundary reached,&lt;br/&gt;buffer empty,&lt;br/&gt;draining&lt;br/&gt;(EVENT STOPPED)
+    Stopping --&gt; Idle: all v_cmd == 0&lt;br/&gt;(EVENT STOPPED)</code></pre>
+<ul>
+<li><strong>Underrun:</strong> hold the last setpoint (<code>seg_from = seg_to</code>, tangents and <code>v_ff</code> = 0), raise
+  <code>EVENT STREAM_UNDERRUN</code> once, set STATUS flag bit 0. The tracking law brings the joint to
+  rest at the last target, under the acceleration limit.</li>
+<li><strong>Watchdog:</strong> <code>underrun_us_</code> accumulates while starved; at <code>watchdog_timeout_us</code> (100 ms)
+  the controller enters Stopping, i.e. a controlled deceleration at max acceleration. This
+  is what stops the robot when the cable is pulled.</li>
+<li><strong>Drain</strong> (<code>STOP</code> with drain = 1): sets <code>draining_</code>. When the buffer runs dry at a segment
+  boundary, the stream <em>ends cleanly</em>: hold = the last setpoint, state = Idle. Because Idle
+  tracks <code>hold</code>, the joint settles exactly on the final setpoint.</li>
+<li><strong>STOP without drain:</strong> <code>enter_stopping()</code> flushes the queue and decelerates where it is.</li>
+</ul>
+<h3 id="soft-limits-on-setpoints-sanitize">Soft limits on setpoints (<code>sanitize</code>)<a class="headerlink" href="#soft-limits-on-setpoints-sanitize" title="Permanent link">&para;</a></h3>
+<p>Each popped setpoint is clamped into <code>[min_position, max_position]</code> for homed joints with
+soft limits. The first clamp in a stream raises <code>EVENT SOFT_LIMIT_CLAMPED</code> (reported once,
+reset at stream start, so it can't flood the link).</p>
+<hr />
+<h2 id="9-state-machine-limits-and-homing">9. State machine, limits and homing<a class="headerlink" href="#9-state-machine-limits-and-homing" title="Permanent link">&para;</a></h2>
+<h3 id="controller-states">Controller states<a class="headerlink" href="#controller-states" title="Permanent link">&para;</a></h3>
+<pre class="mermaid"><code>stateDiagram-v2
+    [*] --&gt; Disabled: begin()
+    Disabled --&gt; Idle: ENABLE 1
+    Idle --&gt; Disabled: ENABLE 0
+    Idle --&gt; Running: setpoints ready&lt;br/&gt;(prefill, homed, start error ok)
+    Idle --&gt; Homing: HOME
+    Running --&gt; Idle: drain finished
+    Running --&gt; Stopping: STOP 0 / watchdog
+    Homing --&gt; Idle: all joints homed
+    Homing --&gt; Stopping: STOP
+    Stopping --&gt; Idle: every v_cmd == 0
+    Idle --&gt; Alarm: ESTOP
+    Running --&gt; Alarm: ESTOP / limit switch
+    Homing --&gt; Alarm: ESTOP / limit switch /&lt;br/&gt;switch not found
+    Stopping --&gt; Alarm: ESTOP / limit switch
+    Disabled --&gt; Alarm: ESTOP
+    Alarm --&gt; Idle: CLEAR_ALARM (enabled)
+    Alarm --&gt; Disabled: CLEAR_ALARM (not enabled)</code></pre>
+<p>Transitions happen in exactly three kinds of places, all on core 1:</p>
+<ul>
+<li><code>handle_command()</code>: host commands.</li>
+<li>The state-specific logic in <code>servo_update()</code> (<code>try_start_stream</code>, <code>run_playback</code>,
+  <code>run_homing</code>, the Stopping completion check).</li>
+<li><code>enter_alarm()</code>: called from velocity shaping (limit switch), <code>home_fail()</code>, and the ESTOP command.</li>
+</ul>
+<p>Helper transitions (<code>enter_idle</code>, <code>enter_stopping</code>, <code>enter_alarm</code>) do the bookkeeping so
+callers can't forget it. <strong>Always use them instead of assigning <code>state_</code> directly.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Helper</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>enter_idle()</code></td>
+<td><code>hold = p_act</code> for all joints, reset homing phases, drain/prefill flags → Idle</td>
+</tr>
+<tr>
+<td><code>enter_stopping()</code></td>
+<td>flush setpoints, clear drain/underrun, un-home joints that were mid-homing → Stopping</td>
+</tr>
+<tr>
+<td><code>enter_alarm(code, joint)</code></td>
+<td>un-home moving joints, <code>v_cmd = 0</code> and rate 0 <strong>immediately</strong>, flush, → Alarm, EVENT ALARM_RAISED. No-op if already in Alarm (the first cause is kept).</td>
+</tr>
+</tbody>
+</table>
+<h3 id="which-command-is-accepted-where">Which command is accepted where<a class="headerlink" href="#which-command-is-accepted-where" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Disabled</th>
+<th>Idle</th>
+<th>Homing</th>
+<th>Running</th>
+<th>Stopping</th>
+<th>Alarm</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ENABLE 1</td>
+<td>→ Idle</td>
+<td>ok</td>
+<td>ok</td>
+<td>ok</td>
+<td>ok</td>
+<td>drivers on, stays Alarm</td>
+</tr>
+<tr>
+<td>ENABLE 0</td>
+<td>ok</td>
+<td>→ Disabled</td>
+<td>BAD_STATE</td>
+<td>BAD_STATE</td>
+<td>BAD_STATE</td>
+<td>drivers off, stays Alarm</td>
+</tr>
+<tr>
+<td>HOME</td>
+<td>BAD_STATE</td>
+<td>→ Homing</td>
+<td>BAD_STATE</td>
+<td>BAD_STATE</td>
+<td>BAD_STATE</td>
+<td>BAD_STATE</td>
+</tr>
+<tr>
+<td>SET_POSITION</td>
+<td>ok</td>
+<td>ok</td>
+<td>BAD_STATE</td>
+<td>BAD_STATE</td>
+<td>BAD_STATE</td>
+<td>BAD_STATE</td>
+</tr>
+<tr>
+<td>STOP 0</td>
+<td>ok</td>
+<td>flush queue</td>
+<td>→ Stopping</td>
+<td>→ Stopping</td>
+<td>ok</td>
+<td>ok</td>
+</tr>
+<tr>
+<td>STOP 1 (drain)</td>
+<td>ok</td>
+<td>start pending points now</td>
+<td>→ Stopping</td>
+<td>finish queue → Idle</td>
+<td>ok</td>
+<td>ok</td>
+</tr>
+<tr>
+<td>ESTOP</td>
+<td>→ Alarm</td>
+<td>→ Alarm</td>
+<td>→ Alarm</td>
+<td>→ Alarm</td>
+<td>→ Alarm</td>
+<td>ok</td>
+</tr>
+<tr>
+<td>CLEAR_ALARM</td>
+<td>ok</td>
+<td>ok</td>
+<td>ok</td>
+<td>ok</td>
+<td>ok</td>
+<td>→ Idle / Disabled</td>
+</tr>
+<tr>
+<td>SET_STREAM_PERIOD</td>
+<td>ok</td>
+<td>ok</td>
+<td>BAD_STATE</td>
+<td>BAD_STATE</td>
+<td>BAD_STATE</td>
+<td>BAD_STATE</td>
+</tr>
+<tr>
+<td>SETPOINT</td>
+<td>dropped</td>
+<td>queued</td>
+<td>dropped</td>
+<td>queued</td>
+<td>dropped</td>
+<td>dropped</td>
+</tr>
+</tbody>
+</table>
+<p>("dropped": in every state except Idle and Running, the servo discards queued setpoints
+each cycle and sends <strong>one</strong> <code>EVENT SETPOINT_REJECTED(BAD_STATE)</code> per episode. That
+way, points sent during homing or a stop can never start a stale stream later.)</p>
+<h3 id="limit-switches">Limit switches<a class="headerlink" href="#limit-switches" title="Permanent link">&para;</a></h3>
+<p><code>update_switches()</code> reads every switch once per servo cycle and debounces with a counter:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>raw:      0 0 1 0 1 1 1 1 1 0 1 1 ...     (sampled every 1 ms)
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>counter:  0 0 1 0 1 2 3→flip             switch_debounce = 3
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>state:    0 0 0 0 0 0 1 1 1 1 1 1         (needs 3 consecutive disagreeing samples)
+</code></pre></div>
+<p>A glitch shorter than <code>switch_debounce</code> ms is ignored. Worst-case detection delay is
+<code>switch_debounce</code> ms plus one cycle (about 4 ms). At 100 mm/s that's 0.4 mm of travel before
+the alarm, plus the switch's own mechanical over-travel. Keep <code>max_velocity</code> in mind
+when you mount switches.</p>
+<p>How a pressed switch is treated is explained in §7 (c).</p>
+<h3 id="homing-sequence-per-joint-run_homing">Homing sequence (per joint, <code>run_homing</code>)<a class="headerlink" href="#homing-sequence-per-joint-run_homing" title="Permanent link">&para;</a></h3>
+<p>Every joint in the HOME mask runs its own copy of this phase machine at the same time.
+Joints not being homed hold their position (Track mode).</p>
+<pre class="mermaid"><code>stateDiagram-v2
+    [*] --&gt; SeekFast
+    SeekFast --&gt; DecelFast: switch pressed
+    SeekFast --&gt; FAIL: travelled &gt; max_travel
+    DecelFast --&gt; BackOff: v_cmd == 0
+    BackOff --&gt; BackOffClear: switch released
+    BackOff --&gt; FAIL: travelled &gt; max_travel
+    BackOffClear --&gt; DecelBack: moved `backoff` past release
+    DecelBack --&gt; Locate: v_cmd == 0
+    Locate --&gt; MoveOff: switch pressed&lt;br/&gt;-&gt; set_position(home_position)
+    Locate --&gt; FAIL: travelled &gt; backoff + max_travel
+    MoveOff --&gt; Done: at home_position - dir x backoff,&lt;br/&gt;v_cmd == 0
+    Done --&gt; [*]
+    FAIL --&gt; [*]: enter_alarm(HOMING_FAILED)</code></pre>
+<p>What the motion looks like (direction = −1, switch at the bottom):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>position
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>   ▲
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a> start ●╲                                           fast seek  (seek_velocity)
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>   │     ╲
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>   │      ╲                       ╱‾‾‾‾‾●  rest = home + backoff   (MoveOff, Track mode)
+<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>   │       ╲     back off  ╱‾‾‾‾‾╲     ╱
+<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a>   │        ╲      ╱‾‾‾‾‾‾╱       ╲   ╱
+<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a>   │         ╲    ╱ (seek_velocity) ╲_╱  slow locate (locate_velocity)
+<a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a> switch ┄┄┄┄┄┄╲__╱┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄●┄┄┄┄┄┄┄┄┄┄┄┄  trigger -&gt; position := home_position
+<a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a>   └────────────────────────────────────────────▶ time
+<a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a>             overshoot (decel)
+</code></pre></div>
+<p>Why two touches: the fast seek finds the switch quickly but triggers late (debounce delay ×
+speed). The slow second approach triggers almost exactly at the switch's actuation point,
+which makes homing repeatable. The position is <strong>latched at the slow trigger</strong>, then the
+joint moves off so it doesn't rest on the switch.</p>
+<p><code>phase_ref</code> stores where the current phase started, for the <code>max_travel</code> guards.</p>
+<hr />
+<h2 id="10-communication-framing-hostlink-cross-core-data">10. Communication: framing, HostLink, cross-core data<a class="headerlink" href="#10-communication-framing-hostlink-cross-core-data" title="Permanent link">&para;</a></h2>
+<h3 id="101-frames-on-the-wire">10.1 Frames on the wire<a class="headerlink" href="#101-frames-on-the-wire" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a> ┌──────────── COBS-encoded ─────────────┐
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a> │ payload (id + body)   │ CRC16 lo │ hi │  0x00
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a> └───────────────────────────────────────┘  ^ frame delimiter
+</code></pre></div>
+<p><strong>COBS</strong> (Consistent Overhead Byte Stuffing) rewrites the data so it contains <strong>no zero
+bytes</strong>. 0x00 can then mark frame boundaries unambiguously. Each zero is replaced by a
+"code" byte saying how far away the next zero is. The overhead is one byte per 254 bytes.</p>
+<p>Real example, <code>ENABLE 1</code> (generated by the code):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>payload        10 01                 (id 0x10, on = 1)
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>+ crc16 (LE)   10 01 5d 0e           (CRC = 0x0E5D)
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>COBS + 0x00    05 10 01 5d 0e 00     (05 = "4 non-zero bytes follow, then end of block")
+</code></pre></div>
+<p>A setpoint with zeros in it, <code>SETPOINT seq=5, [1.0, 0.0, -2.5]</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>payload  20 05 00 00 00 80 3f 00 00 00 00 00 00 20 c0      + crc  db 02
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>groups  [20 05] 0 [] 0 [] 0 [80 3f] 0 [] 0 [] 0 [] 0 [] 0 [] 0 [20 c0 db 02]
+<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>frame    03 20 05 01 01 03 80 3f 01 01 01 01 01 05 20 c0 db 02 00
+<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a>         ^code    ^  ^  ^code       ^  ^  ^  ^  ^  ^code         ^delimiter
+</code></pre></div>
+<p>Why this design:</p>
+<ul>
+<li><strong>Resynchronisation.</strong> If the receiver starts mid-stream or a byte is lost, it discards
+  until the next 0x00 and is back in sync. Text protocols with newlines have the same
+  property, but binary floats would contain newline bytes.</li>
+<li><strong>CRC-16</strong> catches corrupted frames. The decoder drops them and HostLink answers
+  <code>ACK(0, BAD_FRAME)</code>, so the host knows something was lost.</li>
+<li><strong>Fixed binary layouts</strong> are compact (a 3-joint setpoint is 19 bytes on the wire) and need
+  no parsing of numbers.</li>
+</ul>
+<p><code>FrameDecoder::push()</code> collects bytes until 0x00, then COBS-decodes and checks the CRC.
+Frames longer than <code>kMaxEncodedFrame</code> are flagged and dropped at the next delimiter.</p>
+<h3 id="102-hostlink">10.2 HostLink<a class="headerlink" href="#102-hostlink" title="Permanent link">&para;</a></h3>
+<p><code>HostLink::poll(now)</code> runs in a tight loop on core 0:</p>
+<pre class="mermaid"><code>flowchart TD
+    A([poll]) --&gt; B["read up to 512 bytes&lt;br/&gt;(budget keeps output flowing&lt;br/&gt;under input floods)"]
+    B --&gt; C{frame complete?}
+    C -- valid --&gt; D["handle_frame()"]
+    C -- error --&gt; E["ACK(0, BAD_FRAME)"]
+    D --&gt; F
+    E --&gt; F
+    C -- no --&gt; F["drain events_ -&gt; ACK / EVENT frames"]
+    F --&gt; G{"now &gt;= next_status?"}
+    G -- yes --&gt; H["read_status() (seqlock)&lt;br/&gt;send STATUS"]
+    G -- no --&gt; I([return])
+    H --&gt; I</code></pre>
+<p><code>handle_frame()</code> handles PING and GET_INFO <strong>directly on core 0</strong>, since they don't touch
+motion state. It validates SETPOINT (exact length, finite numbers) before queueing.
+Everything else becomes a <code>Command</code> for core 1. A malformed command gets <code>ACK(BAD_ARGS)</code>
+straight away and never reaches core 1.</p>
+<p>Transmit buffers (<code>tx_payload_</code>, <code>tx_frame_</code>) are <strong>members</strong>, not stack arrays: core 0's
+stack on the Pico is small, and the largest frame (INFO with 8 joints) is ~330 bytes.</p>
+<p>STATUS layout (17-byte header + 8 bytes per joint):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>offset 0   1..4      5      6      7..8   9..10     11     12      13      14       15       16   17..
+<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>       id  time_us   state  alarm  flags  last_seq  queue  enabl.  homed   min_sw   max_sw   n    [f32 pos, f32 vel] x n
+</code></pre></div>
+<h3 id="103-the-spsc-queue-spscqueueh">10.3 The SPSC queue (<code>SpscQueue.h</code>)<a class="headerlink" href="#103-the-spsc-queue-spscqueueh" title="Permanent link">&para;</a></h3>
+<p>A ring buffer with two counters that only ever increase (wrapping at 2³²):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>            tail (consumer owns)       head (producer owns)
+<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>             │                          │
+<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>buf: [ . . . X X X X X X X . . . . . . ]      size = head - tail
+<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a>              └── items waiting ──┘           index = counter &amp; (N-1)   (N power of 2)
+</code></pre></div>
+<ul>
+<li><strong>Only the producer writes <code>head</code>; only the consumer writes <code>tail</code>.</strong> No location has two
+  writers, so no compare-and-swap is needed. Plain atomic loads and stores are enough, which
+  matters because the RP2040's Cortex-M0+ has no atomic read-modify-write instructions.</li>
+<li><strong>Memory ordering:</strong> the producer writes the item <em>then</em> stores <code>head</code> with <code>release</code>. The
+  consumer loads <code>head</code> with <code>acquire</code> <em>then</em> reads the item. This guarantees the consumer
+  never sees the new <code>head</code> before the item's bytes. The same pairing applies in reverse for
+  <code>tail</code> (so the producer never overwrites a slot still being read).</li>
+<li><code>clear()</code> is consumer-only (<code>tail = head</code>). That's why "flush the setpoints" is always done
+  on core 1, never by core 0.</li>
+</ul>
+<h3 id="104-the-status-seqlock">10.4 The status seqlock<a class="headerlink" href="#104-the-status-seqlock" title="Permanent link">&para;</a></h3>
+<p>STATUS is ~90 bytes, too big to copy atomically. A <strong>seqlock</strong> lets core 1 publish it every
+cycle without ever waiting for core 0:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a>writer (core 1, publish_status)          reader (core 0, read_status)
+<a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>  seq = seq + 1   (odd: writing)           loop:
+<a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>  fence(release)                             s1 = seq (acquire);  odd? retry
+<a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a>  write all fields                           copy struct
+<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a>  fence(release)                             fence(acquire)
+<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a>  seq = seq + 1   (even: done)               s2 = seq;  s1 != s2? retry
+</code></pre></div>
+<p>If core 1 publishes while core 0 is copying, the sequence numbers differ and core 0 simply
+copies again. The writer never blocks, which is the property the real-time side needs.</p>
+<hr />
+<h2 id="11-pico-platform-layer">11. Pico platform layer<a class="headerlink" href="#11-pico-platform-layer" title="Permanent link">&para;</a></h2>
+<h3 id="drivers">Drivers<a class="headerlink" href="#drivers" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Class</th>
+<th>Pins</th>
+<th><code>set_enabled(true)</code></th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>TB67S128FTG</code></td>
+<td>DIR, STEP, STBY, MODE0..2</td>
+<td>STBY high</td>
+<td>Microstep mode is set once in the constructor, while in standby. <code>microsteps(mode)</code> returns 1…128 for computing <code>steps_per_unit</code>.</td>
+</tr>
+<tr>
+<td><code>StepDirDriver</code></td>
+<td>STEP, DIR, optional EN</td>
+<td>EN to its active level</td>
+<td>Generic: A4988, DRV8825, TMC2209 (step/dir), DM542… <code>invert_dir</code> flips DIR.</td>
+</tr>
+</tbody>
+</table>
+<p>TB67S128FTG mode pins (same mapping as the 0.1 firmware): the binary mode index goes on
+MODE2..MODE0. Full = 000, Half = 001, Quarter = 010, 1/8 = 011, <strong>1/16 = 100</strong> (used on this
+board; it was Quarter in 0.2.0), 1/32 = 101, 1/64 = 110, 1/128 = 111.</p>
+<h3 id="mcp23s17-and-switch-inputs">MCP23S17 and switch inputs<a class="headerlink" href="#mcp23s17-and-switch-inputs" title="Permanent link">&para;</a></h3>
+<ul>
+<li>SPI transaction = 3 bytes: opcode <code>0x40 | addr&lt;&lt;1 | R/W</code>, register, data. At 1 MHz, a
+  read takes ~30 µs including overhead.</li>
+<li><code>read_port_cached(port, max_age_us)</code>: the three switches are all on port A, so the first
+  <code>read()</code> each servo cycle does one SPI read, and the other two reuse it (cache age 500 µs).
+  That's one SPI transaction per millisecond instead of three.</li>
+<li>After the runtime starts, <strong>the expander belongs to core 1</strong>. Don't use it from core 0.
+  The SDK's SPI functions are not safe to call from both cores at once.</li>
+<li><code>Mcp23s17Input</code> with <code>pullup = true</code> enables the chip's 100 kΩ pull-up. The MCP23S17 has
+  <strong>no pull-downs</strong>, so active-high switches need an external resistor.</li>
+<li>The INT pin (GPIO 20) is wired but unused. Polling at 1 kHz is simpler and has bounded latency.</li>
+</ul>
+<p><code>GpioInput</code> is the same thing for a switch on a Pico pin (<code>gpio_get</code> takes nanoseconds).</p>
+<h3 id="usbcdcstream">UsbCdcStream<a class="headerlink" href="#usbcdcstream" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>read_byte()</code>: <code>getchar_timeout_us(0)</code>, non-blocking.</li>
+<li><code>write()</code>: <code>stdio_put_string(data, len, false, false)</code>, a <strong>raw</strong> write with no newline and no
+  CR/LF translation, which is essential for binary data. If no host has the port open, data
+  is dropped rather than blocking.</li>
+<li><code>PICO_STDIO_USB_STDOUT_TIMEOUT_US=20000</code> (set in the library's CMake) limits how long a
+  write can block if the host stops reading. This only ever stalls core 0; motion is
+  unaffected.</li>
+</ul>
+<h3 id="runtime-runtimecpp">Runtime (<code>Runtime.cpp</code>)<a class="headerlink" href="#runtime-runtimecpp" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>core1_main():
+<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>    pool = alarm_pool_create_with_unused_hardware_alarm(2)   &lt;- created ON core 1,
+<a id="__codelineno-22-3" name="__codelineno-22-3" href="#__codelineno-22-3"></a>                                                                so its IRQ fires on core 1
+<a id="__codelineno-22-4" name="__codelineno-22-4" href="#__codelineno-22-4"></a>    add_repeating_timer(pool, -25 us, step_timer_cb)         &lt;- negative = fixed period
+<a id="__codelineno-22-5" name="__codelineno-22-5" href="#__codelineno-22-5"></a>                                                                between starts (no drift)
+<a id="__codelineno-22-6" name="__codelineno-22-6" href="#__codelineno-22-6"></a>    next = now
+<a id="__codelineno-22-7" name="__codelineno-22-7" href="#__codelineno-22-7"></a>    forever:
+<a id="__codelineno-22-8" name="__codelineno-22-8" href="#__codelineno-22-8"></a>        next += servo_period
+<a id="__codelineno-22-9" name="__codelineno-22-9" href="#__codelineno-22-9"></a>        busy-wait until next
+<a id="__codelineno-22-10" name="__codelineno-22-10" href="#__codelineno-22-10"></a>        core.servo_update(next)
+<a id="__codelineno-22-11" name="__codelineno-22-11" href="#__codelineno-22-11"></a>        if (now - next &gt; servo_period):   overrun -&gt; count it, next = now (resync)
+</code></pre></div>
+<ul>
+<li>The servo loop <strong>busy-waits</strong> instead of sleeping. Core 1 has nothing else to do, and a
+  busy wait has no scheduling jitter.</li>
+<li><code>servo_update</code> receives the <em>scheduled</em> time <code>next</code>, not the actual time, so timestamps are
+  evenly spaced.</li>
+<li><code>servo_overruns()</code> counts cycles that started more than one period late. It should stay 0.
+  If you add heavy work to the servo, check it (e.g. expose it in a debug message).</li>
+<li><strong>CPU budget</strong> has not been measured on hardware yet. To measure it: toggle a spare GPIO at
+  the start and end of <code>step_timer_cb</code> / <code>servo_update</code> and look at it with a scope or logic
+  analyser. Expect the step ISR to take a few µs per tick for 3 joints.</li>
+</ul>
+<hr />
+<h2 id="12-python-host-package">12. Python host package<a class="headerlink" href="#12-python-host-package" title="Permanent link">&para;</a></h2>
+<h3 id="threads-and-queues-inside-controller">Threads and queues inside <code>Controller</code><a class="headerlink" href="#threads-and-queues-inside-controller" title="Permanent link">&para;</a></h3>
+<pre class="mermaid"><code>flowchart LR
+    subgraph user["your thread"]
+        API["enable(), home(), stream(), ..."]
+    end
+    subgraph reader["reader thread (daemon)"]
+        RL["_read_loop: serial.read -&gt; FrameDecoder -&gt; parse"]
+    end
+    API -- "_send(frame) (lock)" --&gt; SER[("serial port")]
+    SER --&gt; RL
+    RL -- STATUS --&gt; ST["_status + Condition"]
+    RL -- ACK --&gt; AQ["_acks queue"]
+    RL -- PONG/INFO --&gt; PQ["_pongs / _infos"]
+    RL -- EVENT --&gt; EV["events queue (public)&lt;br/&gt;+ internal flags:&lt;br/&gt;_homing_done, _rejection, _alarm_event&lt;br/&gt;+ on_event callback"]
+    ST --&gt; API
+    AQ --&gt; API
+    EV --&gt; API</code></pre>
+<h3 id="commands-_commandpayload">Commands: <code>_command(payload)</code><a class="headerlink" href="#commands-_commandpayload" title="Permanent link">&para;</a></h3>
+<ol>
+<li>Discard stale ACKs for the same command id.</li>
+<li>Send, then wait for an ACK with a matching id (ignoring <code>ACK(0, BAD_FRAME)</code> from earlier
+   garbage).</li>
+<li>Non-OK → <code>CommandError</code>.</li>
+<li><strong>Wait for two fresh STATUS frames</strong> (see §5) so <code>ctl.status</code> reflects the command.</li>
+</ol>
+<h3 id="streamtrajectory-duration"><code>stream(trajectory, duration)</code><a class="headerlink" href="#streamtrajectory-duration" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a>period = info.stream_period_us
+<a id="__codelineno-23-2" name="__codelineno-23-2" href="#__codelineno-23-2"></a>t_next = now
+<a id="__codelineno-23-3" name="__codelineno-23-3" href="#__codelineno-23-3"></a>for k in 0 .. duration/period:
+<a id="__codelineno-23-4" name="__codelineno-23-4" href="#__codelineno-23-4"></a>    sleep until t_next                    &lt;- absolute schedule: errors don't accumulate
+<a id="__codelineno-23-5" name="__codelineno-23-5" href="#__codelineno-23-5"></a>    send_setpoint(trajectory(k x period))
+<a id="__codelineno-23-6" name="__codelineno-23-6" href="#__codelineno-23-6"></a>    trim   = clamp(0.005 x (queue_level - (prefill + 1)), +/-5 %)
+<a id="__codelineno-23-7" name="__codelineno-23-7" href="#__codelineno-23-7"></a>    t_next += period x (1 + trim)          &lt;- send slower if the buffer is filling, faster if draining
+<a id="__codelineno-23-8" name="__codelineno-23-8" href="#__codelineno-23-8"></a>    raise if an alarm or rejection event arrived
+<a id="__codelineno-23-9" name="__codelineno-23-9" href="#__codelineno-23-9"></a>stop(drain=True)
+<a id="__codelineno-23-10" name="__codelineno-23-10" href="#__codelineno-23-10"></a>wait_stream_done()
+</code></pre></div>
+<p><strong>Why the trim:</strong> the host's clock and the Pico's crystal differ by tens of ppm. Over a long
+stream, a host that is 0.01 % fast gains one setpoint every 100 s and would eventually
+overflow the 64-slot buffer (or drain it, if slow). The trim keeps the buffer level near
+<code>prefill + 1</code>.</p>
+<p><code>wait_stream_done()</code> returns only when <strong>all</strong> of these hold: state Idle, <code>queue_level == 0</code>,
+<code>last_seq</code> equals the last sequence number sent, and every velocity is exactly 0. Each
+condition closes a specific race:
+- Idle alone isn't enough (could be the status from <em>before</em> the stream started).
+- <code>last_seq</code> alone isn't enough (the joint may still be decelerating onto the final point).</p>
+<h3 id="move_totarget-durationnone"><code>move_to(target, duration=None)</code><a class="headerlink" href="#move_totarget-durationnone" title="Permanent link">&para;</a></h3>
+<p>A <strong>minimum-jerk</strong> profile <code>s(τ) = 10τ³ − 15τ⁴ + 6τ⁵</code> from the current position to the target.
+It starts and ends with zero velocity and zero acceleration, which is gentle on mechanics.
+If no duration is given, it picks the shortest one that keeps every joint under
+<code>speed_fraction</code> (default 50 %) of its limits, using the profile's peaks:
+<code>v_peak = 1.875·d/T</code> and <code>a_peak = 5.77·d/T²</code>.</p>
+<h3 id="protocolpy"><code>protocol.py</code><a class="headerlink" href="#protocolpy" title="Permanent link">&para;</a></h3>
+<p>A line-for-line mirror of <code>Protocol.h</code>, <code>Types.h</code> (enums) and <code>Framing.cpp</code>. <code>parse()</code> turns a
+payload into an <code>Info</code>, <code>Status</code>, <code>Ack</code>, <code>Event</code> or <code>("pong", token)</code>. The C++ ↔ Python frame
+cross-check test (§13) is what keeps the two in sync. It already caught one offset bug
+during development.</p>
+<hr />
+<h2 id="13-tests-and-the-simulator">13. Tests and the simulator<a class="headerlink" href="#13-tests-and-the-simulator" title="Permanent link">&para;</a></h2>
+<h3 id="native-c-tests-teststest_maincpp-testssimh">Native C++ tests (<code>tests/test_main.cpp</code> + <code>tests/sim.h</code>)<a class="headerlink" href="#native-c-tests-teststest_maincpp-testssimh" title="Permanent link">&para;</a></h3>
+<p>The trick that makes them possible: <code>MotionCore</code> only talks to hardware through the <code>hal/</code>
+interfaces, so the tests plug in fakes:</p>
+<ul>
+<li><strong><code>SimDriver</code></strong> keeps a <em>physical</em> step position and <strong>checks timing on every edge</strong>:
+  rising edge while already high, a step on the same tick as a DIR change, DIR changed during
+  a pulse, minimum gap between steps. Any violation increments <code>timing_errors</code>.</li>
+<li><strong><code>SimSwitch</code></strong> is pressed when the driver's <em>physical</em> position is past a threshold, like a
+  real switch on the machine.</li>
+<li><strong><code>Sim::run_us()</code></strong> calls <code>step_tick()</code> every simulated tick and <code>servo_update()</code> every
+  servo period, exactly as the Pico would, but in zero wall-clock time. An optional callback
+  plays the host (pushing setpoints at the stream rate).</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Test</th>
+<th>Proves</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>crc_known_vector</code>, <code>frame_*</code>, <code>spsc_queue_wraps</code></td>
+<td>framing and queue correctness</td>
+</tr>
+<tr>
+<td><code>disabled_until_enabled</code></td>
+<td>boots safe; ENABLE energises</td>
+</tr>
+<tr>
+<td><code>stream_tracks_trajectory_within_limits</code></td>
+<td>tracking error &lt; 1 step after latency; v/a limits never exceeded; zero timing errors</td>
+</tr>
+<tr>
+<td><code>drain_stop_settles_exactly_on_last_setpoint</code></td>
+<td>clean stream end</td>
+</tr>
+<tr>
+<td><code>watchdog_decelerates_when_stream_stops</code></td>
+<td>host-silence safety</td>
+</tr>
+<tr>
+<td><code>start_too_far_rejected</code>, <code>requires_homing_blocks_stream_until_set_position</code></td>
+<td>stream start checks</td>
+</tr>
+<tr>
+<td><code>soft_limits_clamp_and_brake</code></td>
+<td>clamping and braking stop at the limit</td>
+</tr>
+<tr>
+<td><code>limit_switch_alarm_and_escape</code></td>
+<td>alarm on hit, blocked into the switch, free to move away</td>
+</tr>
+<tr>
+<td><code>homing_sequence_finds_switch</code>, <code>homing_fails_without_switch_hit</code></td>
+<td>homing accuracy and the failure guard</td>
+</tr>
+<tr>
+<td><code>estop_halts_immediately_and_unhomes_moving_joints</code>, <code>disable_rejected_while_moving</code></td>
+<td>e-stop and state rules</td>
+</tr>
+<tr>
+<td><code>setpoints_dropped_outside_idle_and_running</code></td>
+<td>points sent during homing are discarded and reported once</td>
+</tr>
+<tr>
+<td><code>homing_on_inverted_axis</code></td>
+<td>homing with a negative <code>steps_per_unit</code></td>
+</tr>
+<tr>
+<td><code>acceleration_is_smooth_on_short_and_long_moves</code>, <code>motion_is_smooth_through_direction_reversals</code></td>
+<td>commanded acceleration follows the trajectory (no 100 Hz chatter); these fail on 0.2.0</td>
+</tr>
+<tr>
+<td><code>stream_never_overshoots_between_setpoints</code></td>
+<td>monotone interpolation stays within the setpoints</td>
+</tr>
+<tr>
+<td><code>config_validation</code></td>
+<td><code>begin()</code> rejects impossible configs</td>
+</tr>
+<tr>
+<td><code>hostlink_*</code></td>
+<td>protocol dispatch, error replies, INFO fits with 8 joints</td>
+</tr>
+<tr>
+<td><code>write_reference_frames</code></td>
+<td>dumps real frames for the Python cross-check</td>
+</tr>
+</tbody>
+</table>
+<h3 id="kiichigo_sim-testssim_servercpp"><code>kiichigo_sim</code> (<code>tests/sim_server.cpp</code>)<a class="headerlink" href="#kiichigo_sim-testssim_servercpp" title="Permanent link">&para;</a></h3>
+<p>The same <code>MotionCore</code> + <code>HostLink</code>, running in <strong>real time</strong> on a Linux/macOS pseudo-terminal
+(it prints the <code>/dev/pts/N</code> path). It advances simulated time to match the wall clock,
+1 ms at a time. It's used by the Python end-to-end tests and is the best way to develop host
+code without hardware. Add <code>-v</code> to print state changes.</p>
+<h3 id="python-tests-hostpythontests">Python tests (<code>host/python/tests/</code>)<a class="headerlink" href="#python-tests-hostpythontests" title="Permanent link">&para;</a></h3>
+<ul>
+<li><code>test_protocol.py</code>: framing round trips, layouts, plus <strong>decoding frames produced by the C++
+  code</strong> (<code>KIICHIGO_FRAMES=...</code>).</li>
+<li><code>test_sim_e2e.py</code>: launches <code>kiichigo_sim</code> and drives it with the real <code>Controller</code>: info,
+  homing, moves, a streamed circle, soft limits, e-stop, watchdog.</li>
+</ul>
+<p><strong>Run everything before every commit:</strong></p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a>cmake<span class="w"> </span>-S<span class="w"> </span>tests<span class="w"> </span>-B<span class="w"> </span>build-tests<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>cmake<span class="w"> </span>--build<span class="w"> </span>build-tests<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>./build-tests/kiichigo_tests
+<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a><span class="nv">KIICHIGO_FRAMES_OUT</span><span class="o">=</span>/tmp/f.bin<span class="w"> </span>./build-tests/kiichigo_tests<span class="w"> </span>&gt;/dev/null
+<a id="__codelineno-24-3" name="__codelineno-24-3" href="#__codelineno-24-3"></a><span class="nv">KIICHIGO_FRAMES</span><span class="o">=</span>/tmp/f.bin<span class="w"> </span><span class="nv">KIICHIGO_SIM</span><span class="o">=</span>build-tests/kiichigo_sim<span class="w"> </span>python3<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>host/python/tests
+<a id="__codelineno-24-4" name="__codelineno-24-4" href="#__codelineno-24-4"></a>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>cmake<span class="w"> </span>--build<span class="w"> </span>build<span class="w">          </span><span class="c1"># firmware still compiles</span>
+</code></pre></div>
+<hr />
+<h2 id="14-maintainers-cookbook">14. Maintainer's cookbook<a class="headerlink" href="#14-maintainers-cookbook" title="Permanent link">&para;</a></h2>
+<h3 id="add-a-new-host-command-eg-set_max_velocity">Add a new host command (e.g. <code>SET_MAX_VELOCITY</code>)<a class="headerlink" href="#add-a-new-host-command-eg-set_max_velocity" title="Permanent link">&para;</a></h3>
+<ol>
+<li><strong><code>core/Protocol.h</code></strong>: add an id in <code>msg::</code> (host→controller range <code>0x01–0x7F</code>).</li>
+<li><strong><code>core/HostLink.cpp</code> → <code>handle_frame()</code></strong>: parse the body into a <code>Command</code>
+   (<code>mask</code>, <code>arg</code>, <code>values[]</code>). Validate length and ranges here, and answer <code>BAD_ARGS</code> early.</li>
+<li><strong><code>core/MotionCore.cpp</code> → <code>handle_command()</code></strong>: add a <code>case</code>. Check the state, act, and
+   <strong>always</strong> <code>ack(c.type, result)</code> exactly once.</li>
+<li>If it adds state, record the owner in the table in §3.</li>
+<li><strong><code>host/python/kiichigo/protocol.py</code></strong>: add to <code>Msg</code> and a builder function.</li>
+<li><strong><code>client.py</code></strong>: add a method that calls <code>self._command(...)</code>.</li>
+<li><strong>Tests</strong>: a C++ test in <code>test_main.cpp</code> (state rules + effect) and, if useful, an e2e test.</li>
+<li><strong>Docs</strong>: README protocol table, the command table in §9 here, and an entry in <code>CHANGES.md</code>.</li>
+<li>Bump <code>kProtocolVersion</code> <strong>and</strong> <code>PROTOCOL_VERSION</code> if old hosts would misbehave.</li>
+</ol>
+<h3 id="add-a-new-event">Add a new event<a class="headerlink" href="#add-a-new-event" title="Permanent link">&para;</a></h3>
+<p><code>Types.h</code> <code>EventCode</code> → raise it with <code>notify(EventCode::X, joint, value)</code> on core 1 →
+<code>protocol.py</code> <code>EventCode</code> (and <code>Event.describe()</code> if <code>value</code> needs decoding) → README table.</p>
+<h3 id="support-a-new-driver-chip">Support a new driver chip<a class="headerlink" href="#support-a-new-driver-chip" title="Permanent link">&para;</a></h3>
+<p>Subclass <code>kiichigo::StepperDriver</code> in <code>include/kiichigo/pico/</code> + <code>src/pico/</code>, and add the
+file to <code>lib/kiichigo_motion/CMakeLists.txt</code>. Make <code>step_high/step_low/set_direction</code> a
+single <code>gpio_put</code> each and mark them <code>KIICHIGO_HOT</code>. Configure microstepping in the
+constructor. Start in the disabled state. Use <code>TB67S128FTG.cpp</code> as the template.</p>
+<p>If the chip needs a minimum pulse width longer than one tick (25 µs), or a DIR setup time
+longer than one tick, the step generator must change. That's unlikely for modern drivers.</p>
+<h3 id="add-a-new-switch-source-or-transport">Add a new switch source or transport<a class="headerlink" href="#add-a-new-switch-source-or-transport" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Switch: implement <code>DigitalInput::read()</code> returning "pressed". It runs at 1 kHz on core 1;
+  keep it under ~50 µs.</li>
+<li>Transport (UART, TCP…): implement <code>ByteStream</code> (non-blocking <code>read_byte</code>, a <code>write</code> that
+  drops rather than blocks forever) and pass it to <code>HostLink</code>. Nothing else changes.</li>
+</ul>
+<h3 id="add-a-per-joint-config-field">Add a per-joint config field<a class="headerlink" href="#add-a-per-joint-config-field" title="Permanent link">&para;</a></h3>
+<p><code>Config.h</code> (with a comment and default) → validate in <code>MotionCore::begin()</code> → use it on the
+servo side → optionally report it in INFO (<code>HostLink::send_info</code> <strong>and</strong> <code>protocol.py</code> <code>parse</code>;
+that's a protocol change) → README config table.</p>
+<h3 id="change-timing-constants">Change timing constants<a class="headerlink" href="#change-timing-constants" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Constant</th>
+<th>Constraint</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>step_period_us</code></td>
+<td>≥ 5; ISR work for all joints must fit with margin. Max step rate = 1/(2 × period).</td>
+</tr>
+<tr>
+<td><code>servo_period_us</code></td>
+<td>≥ <code>step_period_us</code>; the servo work must finish within it (watch <code>servo_overruns()</code>).</td>
+</tr>
+<tr>
+<td><code>stream_period_us</code></td>
+<td>≥ <code>servo_period_us</code>. Interpolation quality improves with more servo cycles per segment.</td>
+</tr>
+<tr>
+<td><code>stream_prefill</code></td>
+<td>≥ 1, &lt; 64. Latency = prefill × stream period.</td>
+</tr>
+</tbody>
+</table>
+<p><code>begin()</code> enforces these.</p>
+<h3 id="tuning">Tuning<a class="headerlink" href="#tuning" title="Permanent link">&para;</a></h3>
+<ul>
+<li><strong>Following lags or wanders:</strong> raise <code>position_gain</code> (e.g. 80). Too high plus a low
+  <code>max_acceleration</code> makes it buzz at standstill.</li>
+<li><strong>Frequent <code>STREAM_UNDERRUN</code>:</strong> raise <code>stream_prefill</code>, or lower the stream rate.</li>
+<li><strong>Motor stalls on fast moves:</strong> lower <code>max_acceleration</code> first, then <code>max_velocity</code>.</li>
+</ul>
+<h3 id="releasing-a-version">Releasing a version<a class="headerlink" href="#releasing-a-version" title="Permanent link">&para;</a></h3>
+<p>Update <code>CHANGES.md</code>, <code>pico_set_program_version</code> in <code>firmware/CMakeLists.txt</code>, and <code>version</code> in
+<code>host/python/pyproject.toml</code>. Run the full test list in §13.</p>
+<hr />
+<h2 id="15-invariants-and-gotchas">15. Invariants and gotchas<a class="headerlink" href="#15-invariants-and-gotchas" title="Permanent link">&para;</a></h2>
+<p>Breaking any of these causes bugs that tests may not catch. Re-read before changing core code.</p>
+<ol>
+<li><strong>No <code>printf</code>/<code>puts</code> in firmware using <code>UsbCdcStream</code>.</strong> Text corrupts the binary stream.
+   For debugging, add an EVENT, or temporarily enable UART stdio on spare pins.</li>
+<li><strong>Every object core 1 touches lives forever</strong> (<code>static</code>). A stack object passed to
+   <code>MotionCore</code> = use-after-free on core 1.</li>
+<li><strong><code>step_tick()</code> is integer-only and tiny.</strong> No floats (RP2040 has no FPU), no division, no
+   calls that may block, no flash-resident callees.</li>
+<li><strong>One writer per variable</strong> (§3). Cross-core changes go through <code>commands_</code> / <code>events_</code>.</li>
+<li><strong>Only the consumer clears a queue.</strong> Never call <code>setpoints_.clear()</code> from core 0.</li>
+<li><strong>State changes go through <code>enter_idle/enter_stopping/enter_alarm</code></strong> where one exists.</li>
+<li><strong>Every command gets exactly one ACK.</strong> The Python client waits for it.</li>
+<li><strong><code>core/</code> and <code>hal/</code> never include SDK or <code>pico/</code> headers.</strong> The native tests enforce this.</li>
+<li><strong><code>Protocol.h</code> ↔ <code>protocol.py</code> change together</strong>, with the cross-check test run, and a
+   version bump if incompatible.</li>
+<li><strong>The acceleration clamp is the last stage of velocity shaping.</strong> Don't add a stage after
+    it that can change <code>v_cmd</code>, except deliberate hard stops (alarm / switch block).</li>
+<li><strong><code>|steps_per_tick| ≤ 0.5</code></strong> must hold for every joint (validated in <code>begin()</code>). The DDA's
+    "no wrap on consecutive ticks" guarantee depends on it.</li>
+<li><strong>Joint masks are 8 bits.</strong> <code>kMaxJoints</code> can't exceed 8 without widening the protocol.</li>
+<li><strong>Payload ≤ <code>kMaxPayload</code> (400).</strong> INFO is the largest message; if you add per-joint INFO
+    fields, recheck the size (<code>hostlink_info_fits_with_eight_long_named_joints</code>).</li>
+<li><strong>Soft limits must sit inside the switches</strong>, or clamped motion will trigger the switch.</li>
+<li><strong>Position changes only via <code>set_position()</code> (offset)</strong>, never by writing <code>count</code>.</li>
+<li><strong>The servo reads step state only through <code>position()</code>.</strong> Its retry loop is what makes
+    reading count, dir and phase safe against the step interrupt.</li>
+<li><strong>Keep the interpolation monotone.</strong> Any new interpolation scheme must not swing past
+    setpoints; <code>stream_never_overshoots_between_setpoints</code> and the limit-switch tests check this.</li>
+</ol>
+<hr />
+<h2 id="16-glossary">16. Glossary<a class="headerlink" href="#16-glossary" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Joint units</strong></td>
+<td>The unit you chose for a joint (mm, deg, ...). Everything except <code>steps_per_unit</code> is in these.</td>
+</tr>
+<tr>
+<td><strong>Setpoint</strong></td>
+<td>One absolute target position for every joint, streamed every <code>stream_period</code>.</td>
+</tr>
+<tr>
+<td><strong>Segment</strong></td>
+<td>The interval between two consecutive setpoints; interpolated with a monotone cubic.</td>
+</tr>
+<tr>
+<td><strong>Sub-step fraction</strong></td>
+<td>How far the DDA has progressed toward the next step; makes the measured position smooth.</td>
+</tr>
+<tr>
+<td><strong>Prefill</strong></td>
+<td>Setpoints buffered before playback starts (jitter absorber).</td>
+</tr>
+<tr>
+<td><strong>Underrun</strong></td>
+<td>Buffer empty at a segment boundary; the controller holds the last target.</td>
+</tr>
+<tr>
+<td><strong>Watchdog</strong></td>
+<td>Stops motion if underrun lasts <code>watchdog_timeout_us</code>.</td>
+</tr>
+<tr>
+<td><strong>Drain</strong></td>
+<td><code>STOP(1)</code>: finish queued setpoints, then rest on the last one.</td>
+</tr>
+<tr>
+<td><strong>DDA</strong></td>
+<td>Digital Differential Analyzer: the phase-accumulator step generator.</td>
+</tr>
+<tr>
+<td><strong>Tick</strong></td>
+<td>One step-generator interrupt (25 µs).</td>
+</tr>
+<tr>
+<td><strong>Servo cycle</strong></td>
+<td>One <code>servo_update</code> (1 ms).</td>
+</tr>
+<tr>
+<td><strong>Feed-forward (<code>v_ff</code>)</strong></td>
+<td>The velocity implied by the stream itself; the controller adds a small correction to it.</td>
+</tr>
+<tr>
+<td><strong>Hold</strong></td>
+<td>The target a joint tracks while Idle (or not homing).</td>
+</tr>
+<tr>
+<td><strong>SPSC</strong></td>
+<td>Single-producer / single-consumer lock-free queue.</td>
+</tr>
+<tr>
+<td><strong>Seqlock</strong></td>
+<td>Writer-never-waits scheme for publishing the status snapshot.</td>
+</tr>
+<tr>
+<td><strong>COBS</strong></td>
+<td>Byte stuffing that removes zeros so 0x00 can delimit frames.</td>
+</tr>
+<tr>
+<td><strong>ISR</strong></td>
+<td>Interrupt service routine (here: the step tick).</td>
+</tr>
+<tr>
+<td><strong>Homed</strong></td>
+<td>The joint's position is known (homed or <code>SET_POSITION</code>). Required for soft limits.</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../hardware/kiichigo_board/" class="md-footer__link md-footer__link--prev" aria-label="Previous: kiichigo board">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                kiichigo board
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../roadmap/" class="md-footer__link md-footer__link--next" aria-label="Next: Roadmap">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Roadmap
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      kiichigoFirmware · see LICENSE
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/mohas95/kiichigoFirmware" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.footer", "navigation.indexes", "navigation.instant", "toc.follow", "search.highlight", "search.suggest", "content.code.copy", "content.action.edit"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+        <script src="../javascripts/katex.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+      
+    
+  </body>
+</html>
