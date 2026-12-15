@@ -79,7 +79,7 @@ int main(int argc, char** argv) {
     std::fflush(stdout);
 
     SimDriver dx, dy, dz;
-    const float xy_spu = 200.0f * 4 / 60.0f, z_spu = 200.0f * 4 / 2.0f;
+    const float xy_spu = 200.0f * 16 / 60.0f, z_spu = 200.0f * 16 / 2.0f;  // 1/16 microstepping, as the firmware
     // Machine powers up away from the switches; switches sit 30 mm / 8 mm below power-up.
     SimSwitch sx(&dx, -int64_t(30 * xy_spu)), sy(&dy, -int64_t(30 * xy_spu)), sz(&dz, -int64_t(8 * z_spu));
 

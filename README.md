@@ -128,17 +128,21 @@ Check your board against [docs/hardware/kiichigo_board.md](docs/hardware/kiichig
 code and must be checked against your machine before you trust homing:
 
 1. **Units and steps_per_unit.** Joints are in **millimetres**. x and y assume a 20-tooth pulley
-   on a 3 mm pitch belt (60 mm/rev). z assumes a 2 mm lead screw. All use 200 steps/rev at 1/4
-   microstepping. If a commanded 10 mm move isn't 10 mm, fix `kBeltMmPerRev` / `kScrewMmPerRev`.
+   on a 3 mm pitch belt (60 mm/rev). z assumes a 2 mm lead screw. All use 200 steps/rev at 1/16
+   microstepping (`kStepMode`). If a commanded 10 mm move isn't 10 mm, fix `kBeltMmPerRev` / `kScrewMmPerRev`.
 2. **Direction.** With the motors enabled, use `ctl.set_position({"x": 0})` and then
-   `ctl.move_to({"x": 5})`. If x moves toward its switch, the axis is inverted: make
-   `steps_per_unit` negative. Repeat for each joint. **Do this before homing.**
+   `ctl.move_to({"x": 5})`. If x moves toward its switch, the axis is inverted: flip its sign in
+   `kXDir` / `kYDir` / `kZDir` in `firmware/main.cpp`. Repeat for each joint. **Do this before
+   homing.** (Verified on the machine: x as wired, y and z inverted.)
 3. **Homing direction.** The switches are assumed to be at the **min** end (`direction = -1`).
 4. **max_travel.** Homing gives up after this distance. Set it a little longer than the axis.
 5. **Soft limits.** These are off until you know your travel. When you enable them, keep
    `min_position` *above* the switch trigger point (e.g. 1 mm), or clamped motion will hit the
    switch and raise an alarm.
-6. **Speeds.** The limits are conservative to start: x/y 100 mm/s and 300 mm/s², z 5 mm/s and 25 mm/s².
+6. **Driver settings.** Motor noise and smoothness also depend on the TB67S128FTG's decay mode,
+   Active Gain Control and current limit, which are set on the board, not in firmware. See
+   [docs/hardware/kiichigo_board.md](docs/hardware/kiichigo_board.md#33-driver-settings-that-affect-noise-and-smoothness).
+7. **Speeds.** The limits are conservative to start: x/y 100 mm/s and 300 mm/s², z 5 mm/s and 25 mm/s².
 
 ## Concepts
 
@@ -156,8 +160,9 @@ The host sends `SETPOINT` messages carrying an **absolute target for every joint
 
 1. **Buffers** `stream_prefill` setpoints (default 3) before starting. This absorbs USB and OS
    jitter at the cost of latency (3 × 10 ms = 30 ms).
-2. **Interpolates** linearly between consecutive setpoints at 1 kHz, with velocity feed-forward,
-   so the motion is smooth even though setpoints arrive at 100 Hz.
+2. **Interpolates** between consecutive setpoints at 1 kHz along a monotone cubic curve, with
+   velocity feed-forward. Velocity is continuous across setpoints and the curve never swings
+   past them, so motion is smooth even though setpoints arrive at 100 Hz.
 3. **Clamps** the result to each joint's `max_velocity`, `max_acceleration` and soft limits. If
    the host asks for something impossible, the controller lags behind; it never jumps.
 
@@ -433,7 +438,7 @@ truth. Change them together and bump `kProtocolVersion`.
 ## Testing and the simulator
 
 ```bash
-# C++ core: 22 tick-accurate simulation tests (tracking, limits, homing, watchdog, protocol)
+# C++ core: 26 tick-accurate simulation tests (tracking, limits, homing, watchdog, protocol)
 cmake -S tests -B build-tests && cmake --build build-tests
 ./build-tests/kiichigo_tests
 
@@ -451,8 +456,22 @@ it can be tested on a desktop. Keep it that way: hardware access belongs behind 
 
 ## Limitations and roadmap
 
-- **Linear interpolation** between setpoints. Plenty at 100 Hz or more. Cubic (position +
-  velocity) setpoints would allow lower stream rates.
+- **Infeasible trajectories overshoot.** The controller assumes the host sends a trajectory the
+  motors can physically follow. If a stream stops abruptly at speed, as a constant-velocity
+  (linear) ramp does, the Pico only sees the stop when it arrives. It then needs its stopping
+  distance (speed² / 2 × max_acceleration) to brake, so it overshoots before settling on the
+  target. Measured in the simulator on x (300 mm/s²), for a 20 mm linear move:
+  0.19 mm at 10 mm/s, 1.1 mm at 25 mm/s, 5.3 mm at 50 mm/s. `move_to()` is not affected
+  (0.006 mm, i.e. rounding to the nearest step) because its minimum-jerk profile starts and
+  ends at zero velocity. Soft limits and switches still protect the machine. Planned fix,
+  host-side only:
+  - `Controller.move_linear()`: a trapezoidal profile (accelerate, cruise at constant speed,
+    decelerate at the limit) that stops exactly on the target.
+  - A feasibility check in `Controller.stream()` that samples the trajectory and warns or
+    raises if it needs more velocity or acceleration than a joint allows.
+- **Interpolation uses only positions.** The cubic between setpoints infers velocities from
+  neighbouring setpoints. Setpoints that also carried the host's velocity would allow lower
+  stream rates (a protocol change).
 - **Open loop.** Positions are step counts, so there's no encoder feedback. Lost steps go
   unnoticed until the next homing.
 - **Step rate** is capped at 20 kHz per joint by the 25 µs timer tick. A PIO step generator

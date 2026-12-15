@@ -13,9 +13,20 @@ inline bool bit(uint8_t mask, uint8_t i) { return (mask >> i) & 1u; }
 // Fraction of max_acceleration used when braking onto a position target, leaving headroom
 // for the discrete-time controller.
 constexpr float kBrakeAccelFraction = 0.8f;
-// Position errors smaller than this (in steps) are not corrected; prevents hunting between
-// two adjacent steps when the target lies between them.
-constexpr float kDeadbandSteps = 0.6f;
+// Settling: once a joint holding a fixed target (no feed-forward) is within this many steps
+// of it and moving slower than kSettleRateSteps, its velocity is set to exactly zero.
+constexpr float kSettleSteps = 0.5f;
+constexpr float kSettleRateSteps = 1.0f;  // steps per second
+
+// Tangent at a setpoint for monotone cubic interpolation (Fritsch-Carlson): zero at a local
+// extremum or when either neighbouring segment is flat, otherwise the average of the two slopes
+// limited to 3x the smaller one. Guarantees the curve never overshoots between setpoints.
+inline float monotone_tangent(float slope_in, float slope_out) {
+    if (slope_in * slope_out <= 0.0f) return 0.0f;
+    const float avg = 0.5f * (slope_in + slope_out);
+    const float lim = 3.0f * std::fmin(std::fabs(slope_in), std::fabs(slope_out));
+    return std::fabs(avg) <= lim ? avg : (avg > 0.0f ? lim : -lim);
+}
 }  // namespace
 
 MotionCore::MotionCore(const ControllerConfig& config, const JointConfig* joints, uint8_t joint_count)
@@ -59,6 +70,7 @@ const char* MotionCore::begin() {
     set_drivers_enabled(false);
     for (uint8_t i = 0; i < joint_count_; ++i) {
         step_[i].rate.store(0, std::memory_order_relaxed);
+        step_[i].phase.store(kHalfStep, std::memory_order_relaxed);
         js_[i] = JointState{};
     }
     state_ = State::Disabled;
@@ -86,19 +98,23 @@ KIICHIGO_HOT void MotionCore::step_tick() {
         if (rate == 0) continue;
         const bool forward = rate > 0;
 
-        // Direction change: set DIR and wait one tick (DIR setup time) before stepping.
-        if (!s.dir_valid || forward != s.dir) {
+        // Direction change: set DIR and wait one tick (DIR setup time) before stepping. Negating
+        // the phase mirrors it around the current step, so the sub-step position is unchanged
+        // and the next step fires at the half-step boundary in the new direction.
+        if (!s.dir_valid || forward != s.dir.load(std::memory_order_relaxed)) {
             d->set_direction(forward);
-            s.dir = forward;
+            s.phase.store(0u - s.phase.load(std::memory_order_relaxed), std::memory_order_relaxed);
+            s.dir.store(forward, std::memory_order_relaxed);
             s.dir_valid = true;
             continue;
         }
 
         const uint32_t inc = forward ? static_cast<uint32_t>(rate)
                                      : static_cast<uint32_t>(-static_cast<int64_t>(rate));
-        const uint32_t before = s.phase;
-        s.phase += inc;
-        if (s.phase < before) {  // wrapped -> one step due
+        const uint32_t before = s.phase.load(std::memory_order_relaxed);
+        const uint32_t after = before + inc;
+        s.phase.store(after, std::memory_order_relaxed);
+        if (after < before) {  // wrapped -> one step due
             d->step_high();
             s.pulse = true;
             const int32_t c = s.count.load(std::memory_order_relaxed);
@@ -111,13 +127,34 @@ KIICHIGO_HOT void MotionCore::step_tick() {
 // Servo loop
 // ============================================================================================
 float MotionCore::position(uint8_t i) const {
-    const int32_t steps = step_[i].count.load(std::memory_order_relaxed) + js_[i].offset_steps;
-    return static_cast<float>(steps) / joints_[i].steps_per_unit;
+    // Whole steps plus the DDA's progress toward the next one, so the servo sees a smooth
+    // position instead of 1-step jumps (which would make the position correction chatter).
+    // The step ISR can interrupt this read: retry until count and dir were stable around it.
+    const StepState& s = step_[i];
+    int32_t count;
+    bool dir;
+    uint32_t phase;
+    for (;;) {
+        count = s.count.load(std::memory_order_relaxed);
+        dir = s.dir.load(std::memory_order_relaxed);
+        phase = s.phase.load(std::memory_order_relaxed);
+        if (count == s.count.load(std::memory_order_relaxed) && dir == s.dir.load(std::memory_order_relaxed)) break;
+    }
+    // phase - half step, as a fraction of a step in [-0.5, 0.5)
+    const float frac = static_cast<float>(static_cast<int32_t>(phase - kHalfStep)) * (1.0f / 4294967296.0f);
+    const float steps = static_cast<float>(count + js_[i].offset_steps) + (dir ? frac : -frac);
+    return steps / joints_[i].steps_per_unit;
 }
 
 void MotionCore::set_position(uint8_t i, float pos) {
-    const int32_t want = static_cast<int32_t>(std::lround(pos * joints_[i].steps_per_unit));
-    js_[i].offset_steps = want - step_[i].count.load(std::memory_order_relaxed);
+    // Choose the whole-step offset that puts position(i) closest to pos (within half a step).
+    const float current_steps = position(i) * joints_[i].steps_per_unit - static_cast<float>(js_[i].offset_steps);
+    js_[i].offset_steps = static_cast<int32_t>(std::lround(pos * joints_[i].steps_per_unit - current_steps));
+}
+
+float MotionCore::soft_clamp(uint8_t i, float pos) const {
+    const JointConfig& j = joints_[i];
+    return (j.soft_limits && js_[i].homed) ? clampf(pos, j.min_position, j.max_position) : pos;
 }
 
 void MotionCore::write_rate(uint8_t i) {
@@ -197,13 +234,17 @@ void MotionCore::servo_update(uint64_t now_us) {
         if (mode[i] == Mode::Track) {
             const float e = p_des[i] - p_act[i];
             const float ae = std::fabs(e);
-            float corr = 0.0f;
-            if (ae * std::fabs(j.steps_per_unit) >= kDeadbandSteps) {
-                corr = std::fmin(config_.position_gain * ae,
-                                 std::sqrt(2.0f * kBrakeAccelFraction * j.max_acceleration * ae));
-                if (e < 0.0f) corr = -corr;
-            }
+            float corr = std::fmin(config_.position_gain * ae,
+                                   std::sqrt(2.0f * kBrakeAccelFraction * j.max_acceleration * ae));
+            if (e < 0.0f) corr = -corr;
             v = v_ff[i] + corr;
+            // Settle: holding a fixed target, close to it and nearly stopped -> stop exactly.
+            const float spu = std::fabs(j.steps_per_unit);
+            if (v_ff[i] == 0.0f && ae * spu < kSettleSteps && std::fabs(v) * spu < kSettleRateSteps &&
+                std::fabs(s.v_cmd) * spu < kSettleRateSteps) {
+                v = 0.0f;
+                s.v_cmd = 0.0f;
+            }
         } else {
             v = v_tgt[i];
         }
@@ -280,9 +321,7 @@ void MotionCore::update_switches() {
 Setpoint MotionCore::sanitize(const Setpoint& sp) {
     Setpoint out = sp;
     for (uint8_t i = 0; i < joint_count_; ++i) {
-        const JointConfig& j = joints_[i];
-        if (!(j.soft_limits && js_[i].homed)) continue;
-        const float c = clampf(sp.position[i], j.min_position, j.max_position);
+        const float c = soft_clamp(i, sp.position[i]);
         if (c != sp.position[i]) {
             out.position[i] = c;
             if (!js_[i].clamp_reported) {
@@ -325,9 +364,10 @@ void MotionCore::try_start_stream(const float* p_act, Mode* mode, float* p_des, 
         if (std::fabs(target - p_act[i]) > j.max_start_error) return reject(Result::StartTooFar, i);
     }
 
-    // Start: the first segment runs from the current hold position to the first setpoint.
+    // Start: the first segment runs from the current hold position (at rest) to the first setpoint.
     for (uint8_t i = 0; i < joint_count_; ++i) {
         seg_to_.position[i] = js_[i].hold;
+        u_to_[i] = 0.0f;
         js_[i].clamp_reported = false;
     }
     seg_from_ = seg_to_;
@@ -347,8 +387,7 @@ void MotionCore::run_playback(Mode* mode, float* p_des, float* v_ff) {
     while (seg_t_ >= period) {
         Setpoint sp;
         if (setpoints_.pop(sp)) {
-            seg_from_ = seg_to_;
-            seg_to_ = sanitize(sp);
+            begin_segment(sanitize(sp));
             last_seq_ = sp.seq;
             seg_t_ -= period;
             underrun_ = false;
@@ -357,6 +396,7 @@ void MotionCore::run_playback(Mode* mode, float* p_des, float* v_ff) {
         }
         // Buffer empty at a segment boundary: hold the last setpoint.
         seg_from_ = seg_to_;
+        for (uint8_t i = 0; i < joint_count_; ++i) u_from_[i] = u_to_[i] = 0.0f;
         seg_t_ = period;
         if (draining_) {
             // STOP(drain): the stream finished cleanly; settle on the final setpoint.
@@ -388,13 +428,36 @@ void MotionCore::run_playback(Mode* mode, float* p_des, float* v_ff) {
         }
     }
 
-    const float frac = clampf(seg_t_ / period, 0.0f, 1.0f);
+    // Cubic Hermite between the segment's end points with the tangents fixed in
+    // begin_segment(): position and velocity are continuous from one segment to the next.
+    const float t = clampf(seg_t_ / period, 0.0f, 1.0f);
+    const float t2 = t * t, t3 = t2 * t;
+    const float h01 = -2.0f * t3 + 3.0f * t2, h10 = t3 - 2.0f * t2 + t, h11 = t3 - t2;  // basis
+    const float d01 = -6.0f * t2 + 6.0f * t, d10 = 3.0f * t2 - 4.0f * t + 1.0f, d11 = 3.0f * t2 - 2.0f * t;
     for (uint8_t i = 0; i < joint_count_; ++i) {
         const float a = seg_from_.position[i];
-        const float b = seg_to_.position[i];
-        p_des[i] = a + (b - a) * frac;
-        v_ff[i] = underrun_ ? 0.0f : (b - a) / period;
+        const float delta = seg_to_.position[i] - a;
+        const float u1 = u_from_[i] * period, u2 = u_to_[i] * period;  // tangents in units/segment
+        p_des[i] = a + h01 * delta + h10 * u1 + h11 * u2;
+        v_ff[i] = underrun_ ? 0.0f : (d01 * delta + d10 * u1 + d11 * u2) / period;
         mode[i] = Mode::Track;
+    }
+}
+
+void MotionCore::begin_segment(const Setpoint& sp) {
+    // New segment seg_from_ -> sp. Its start velocity is the previous segment's end velocity
+    // (continuity); its end velocity comes from the slopes either side of sp, using the next
+    // queued setpoint if one is there (none: plan to arrive at rest). Fixing both now means
+    // late-arriving setpoints can't change a segment while it is being played.
+    const float period = static_cast<float>(stream_period_us_.load(std::memory_order_relaxed)) * 1e-6f;
+    const Setpoint* next = setpoints_.peek();
+    seg_from_ = seg_to_;
+    seg_to_ = sp;
+    for (uint8_t i = 0; i < joint_count_; ++i) {
+        u_from_[i] = u_to_[i];
+        const float slope_in = (seg_to_.position[i] - seg_from_.position[i]) / period;
+        const float slope_out = next ? (soft_clamp(i, next->position[i]) - seg_to_.position[i]) / period : 0.0f;
+        u_to_[i] = monotone_tangent(slope_in, slope_out);
     }
 }
 

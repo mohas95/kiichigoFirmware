@@ -66,12 +66,18 @@ private:
     };
     enum class Mode : uint8_t { Track, Velocity, Halt };
 
-    // Owned by step_tick() except `rate`, which the servo writes.
+    // DDA phase value meaning "exactly on a step". Steps fire when the phase wraps, i.e. half
+    // a step of travel later, so the physical step count is the commanded position rounded
+    // to the nearest step.
+    static constexpr uint32_t kHalfStep = 0x80000000u;
+
+    // Written only by step_tick(), except `rate`, which the servo writes. `phase` and `dir` are
+    // atomics so the servo can read the sub-step position (see position()).
     struct StepState {
-        std::atomic<int32_t> rate{0};   // signed steps/tick scaled by 2^32 (|rate| < 2^31)
-        std::atomic<int32_t> count{0};  // step counter, written only by step_tick()
-        uint32_t phase = 0;             // DDA accumulator
-        bool dir = true;
+        std::atomic<int32_t> rate{0};          // signed steps/tick scaled by 2^32 (|rate| < 2^31)
+        std::atomic<int32_t> count{0};         // whole steps taken
+        std::atomic<uint32_t> phase{kHalfStep}; // DDA accumulator: progress toward the next step
+        std::atomic<bool> dir{true};
         bool dir_valid = false;
         bool pulse = false;
     };
@@ -89,8 +95,12 @@ private:
         bool clamp_reported = false;
     };
 
+    // Joint position in units: whole steps taken plus the DDA's sub-step progress. The motor is
+    // physically on the nearest whole step (within half a step of this value).
     float position(uint8_t i) const;
     void set_position(uint8_t i, float pos);
+    float soft_clamp(uint8_t i, float pos) const;
+    void begin_segment(const Setpoint& sp);
     void write_rate(uint8_t i);
     void set_drivers_enabled(bool on);
 
@@ -124,6 +134,8 @@ private:
 
     // stream playback
     Setpoint seg_from_, seg_to_;
+    float u_from_[kMaxJoints] = {};  // segment start/end velocities (cubic Hermite tangents)
+    float u_to_[kMaxJoints] = {};
     float seg_t_ = 0.0f;
     bool underrun_ = false;
     uint32_t underrun_us_ = 0;

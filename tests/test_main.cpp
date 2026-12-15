@@ -155,11 +155,116 @@ TEST(stream_tracks_trajectory_within_limits) {
         CHECK(sim.drv[i].timing_errors == 0);
         CHECK(sim.drv[i].min_step_gap >= 2);
     }
-    // At rest, the reported position equals the physical (step-counted) position.
+    // At rest, the reported position is within half a step of the physical step position.
     sim.command(msg::Stop, 0);
     sim.run_us(500000);
-    CHECK_NEAR(sim.status().position[0], sim.physical_units(0), 1e-4);
-    CHECK_NEAR(sim.status().position[1], sim.physical_units(1), 1e-4);
+    CHECK_NEAR(sim.status().position[0], sim.physical_units(0), 0.5 / 100.0 + 1e-6);
+    CHECK_NEAR(sim.status().position[1], sim.physical_units(1), 0.5 / 40.0 + 1e-6);
+}
+
+// Commanded acceleration per servo cycle while streaming a trajectory. Measures how much it
+// deviates from its own 10-cycle moving average: the old linear interpolation + whole-step
+// feedback produced a 100 Hz bang-bang pattern (motor noise during acceleration).
+struct Smoothness { double peak = 0, ripple_rms = 0; };
+static Smoothness stream_and_measure(Sim& sim, const std::function<double(double)>& traj, double duration) {
+    const size_t first = sim.trace.size();
+    const uint64_t t0 = sim.now_us();
+    uint64_t next = t0;
+    uint16_t seq = 0;
+    sim.run_us(uint64_t(duration * 1e6) + 50000, [&](uint64_t now) {
+        if (now < next) return;
+        Setpoint sp;
+        sp.seq = seq++;
+        sp.position[0] = float(traj(std::min((now - t0) * 1e-6, duration)));
+        sim.core->push_setpoint(sp);
+        next += sim.core->stream_period_us();
+    });
+    std::vector<double> a;
+    for (size_t i = first + 1; i < sim.trace.size(); ++i)
+        a.push_back((sim.trace[i].velocity[0] - sim.trace[i - 1].velocity[0]) / (sim.cfg.servo_period_us * 1e-6));
+    Smoothness r;
+    double sum2 = 0;
+    int n = 0;
+    for (size_t i = 5; i + 5 < a.size(); ++i) {
+        double m = 0;
+        for (int k = -5; k < 5; ++k) m += a[i + k];
+        m /= 10;
+        sum2 += (a[i] - m) * (a[i] - m);
+        ++n;
+        r.peak = std::max(r.peak, std::fabs(a[i]));
+    }
+    r.ripple_rms = n ? std::sqrt(sum2 / n) : 0;
+    return r;
+}
+
+static double min_jerk(double d, double T, double t) {
+    const double s = std::min(std::max(t / T, 0.0), 1.0);
+    return d * (10 * s * s * s - 15 * s * s * s * s + 6 * s * s * s * s * s);
+}
+
+TEST(acceleration_is_smooth_on_short_and_long_moves) {
+    // kiichigo x axis at quarter step (coarsest case): 13.33 steps/mm, 100 mm/s, 300 mm/s^2.
+    // Minimum-jerk moves at 50 % of the limits, as the Python client / hortis plugin streams them.
+    for (double d : {10.0, 350.0}) {
+        Sim sim;
+        sim.joints.push_back(make_joint("x", 13.333f, 100.0f, 300.0f));
+        sim.joints[0].max_start_error = 1000.0f;
+        sim.build();
+        sim.command(msg::Enable, 1);
+        const double T = std::max(1.875 * d / 50.0, std::sqrt(5.774 * d / 150.0));
+        const double traj_peak = 5.774 * d / (T * T);
+        const Smoothness r = stream_and_measure(sim, [&](double t) { return min_jerk(d, T, t); }, T);
+        std::printf("    %.0f mm: trajectory peak accel %.1f, commanded peak %.1f, ripple rms %.1f mm/s^2\n",
+                    d, traj_peak, r.peak, r.ripple_rms);
+        CHECK(r.peak <= 1.5 * traj_peak + 5.0);          // was: always 300 (the limit)
+        CHECK(r.ripple_rms <= 0.1 * traj_peak + 2.0);     // was: 198 (10 mm) and 26 (350 mm)
+        CHECK(sim.drv[0].timing_errors == 0);
+    }
+}
+
+TEST(motion_is_smooth_through_direction_reversals) {
+    Sim sim;
+    sim.joints.push_back(make_joint("x", 13.333f, 100.0f, 300.0f));
+    sim.build();
+    sim.command(msg::Enable, 1);
+    // 1 Hz oscillation starting at rest: reverses direction every 0.5 s; peak accel 197 mm/s^2.
+    const Smoothness r = stream_and_measure(sim, [](double t) { return 5.0 * (1.0 - std::cos(2 * M_PI * t)); }, 3.0);
+    std::printf("    reversals: commanded peak %.1f, ripple rms %.1f mm/s^2\n", r.peak, r.ripple_rms);
+    CHECK(r.peak <= 1.3 * 197.4 + 5.0);
+    CHECK(r.ripple_rms <= 20.0);
+    CHECK(sim.drv[0].timing_errors == 0);
+    CHECK(sim.drv[0].min_step_gap >= 2);
+}
+
+TEST(stream_never_overshoots_between_setpoints) {
+    // A step-like stream (hold, jump, hold): the old linear and a naive spline interpolation would
+    // either chatter or swing past the setpoints. Monotone interpolation stays inside them.
+    Sim sim;
+    sim.joints.push_back(make_joint("x", 100.0f, 50.0f, 500.0f));
+    sim.joints[0].max_start_error = 100.0f;
+    sim.build();
+    sim.command(msg::Enable, 1);
+    double lo = 0, hi = 0;
+    const uint64_t t0 = sim.now_us();
+    uint64_t next = t0;
+    uint16_t seq = 0;
+    sim.run_us(1500000, [&](uint64_t now) {
+        if (now >= next) {
+            const double t = (now - t0) * 1e-6;
+            Setpoint sp;
+            sp.seq = seq++;
+            sp.position[0] = t < 0.3 ? 0.0f : (t < 0.8 ? float(std::min((t - 0.3) * 40.0, 2.0)) : 2.0f);
+            sim.core->push_setpoint(sp);
+            next += 10000;
+        }
+        lo = std::min(lo, sim.physical_units(0));
+        hi = std::max(hi, sim.physical_units(0));
+    });
+    sim.command(msg::Stop, 1);
+    sim.run_us(500000);
+    CHECK(lo >= -0.005);       // never moved backwards past the start
+    CHECK(hi <= 2.0 + 0.011);  // nor past the final setpoint (1 step = 0.01)
+    CHECK_NEAR(sim.physical_units(0), 2.0, 0.006);
 }
 
 TEST(drain_stop_settles_exactly_on_last_setpoint) {

@@ -21,7 +21,47 @@ without digging through commits.
   on J5, and a checklist for board revisions. Verified the firmware pinout against the
   schematic: all pins match. Documented that driver U3 (M4) runs in parallel with M3 (x).
 
+### Fixed: motor noise during acceleration and deceleration
+- **Symptom:** motors loud, "grinding", while speeding up and slowing down, quiet at steady
+  speed. **Cause (firmware):** the commanded acceleration chattered between full positive,
+  zero and full negative acceleration about every 10 ms (100 Hz) instead of following the
+  trajectory. Two flaws combined:
+  1. setpoints were interpolated linearly, so the feed-forward velocity was a staircase that
+     changed every 10 ms;
+  2. the servo measured position in whole steps, so each step made the position correction
+     jump (3.75 mm/s per step on x at 1/4 microstepping).
+  The acceleration limit turned both into full-acceleration bursts. Measured in the simulator
+  on a 10 mm jog: ripple 198 mm/s² rms with ±300 peaks, for a trajectory needing a smooth ≤ 150.
+- **Fix:**
+  - `MotionCore` now interpolates setpoints with a **monotone cubic Hermite** curve (tangents
+    fixed per segment, Fritsch–Carlson limited). Velocity is continuous and the curve never
+    swings past a setpoint. A plain spline was tried first and rejected: it moved backwards
+    at stream start, into a pressed limit switch.
+  - The servo measures a **sub-step position** from the step generator's phase accumulator.
+    The phase now starts at half a step, so physical steps fire at half-step boundaries
+    (position rounded to the nearest step), and on a direction change the phase is mirrored
+    (`phase = -phase`) instead of carried over, so the position stays continuous through
+    reversals. The servo reads count, dir and phase with a retry loop that's safe against the
+    step interrupt.
+  - The 0.6-step position deadband is replaced by a settle rule: holding a fixed target, a
+    joint within half a step and slower than 1 step/s is stopped exactly.
+  - Result: 10 mm jog ripple 5.7 mm/s² rms with peak 151 (trajectory 150); 350 mm move
+    0.9 rms (was 26); through direction reversals 7 rms (was 206).
+- **Behaviour change:** STATUS positions now include the sub-step fraction (the position the
+  servo controls). The motor is physically on the nearest whole step, never more than half a
+  step away. `SET_POSITION` lands within half a step of the requested value.
+- New tests: `acceleration_is_smooth_on_short_and_long_moves`,
+  `motion_is_smooth_through_direction_reversals` (both fail on 0.2.0) and
+  `stream_never_overshoots_between_setpoints`. 26 native tests in total.
+
 ### Changed
+- **1/16 microstepping** on the kiichigo board (was 1/4): `kStepMode` in `firmware/main.cpp`.
+  steps_per_unit is now 53.33 steps/mm on x/y and 1600 on z. Max step rates at the current
+  limits: 5,333 steps/s (x/y) and 8,000 (z), within the 20 kHz budget. `kiichigo_sim` mirrors it.
+- Board guide: new section "Driver settings that affect noise and smoothness" (decay mode,
+  AGC, current limit, from Pololu's carrier documentation). Corrected the RESET note: Pololu
+  documents RESET as low by default.
+- README: the linear-move overshoot numbers in the roadmap were re-measured with the new code.
 - **y and z motor directions inverted** (`kYDir = kZDir = -1` in `firmware/main.cpp`, applied
   as a negative `steps_per_unit`). On the machine, x homed toward its switch but y and z homed
   away from theirs. All three axes now have 0 at the switch and positive away from it. Added

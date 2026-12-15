@@ -146,7 +146,7 @@ GPIO 0 and 1 drive the z driver, so **UART stdio must stay disabled**
 
 | Carrier pin | Connection | Notes |
 |---|---|---|
-| MODE0..2 (5–7) | Pico GPIO | Microstep mode. The firmware sets 1/4 (`010`) once at boot while in standby. |
+| MODE0..2 (5–7) | Pico GPIO | Microstep mode. The firmware sets **1/16** (`100`, `kStepMode` in `main.cpp`) once at boot, while in standby. It was 1/4 in firmware 0.2.0. |
 | DIR (8), STEP (9) | Pico GPIO | Driven by the step interrupt. |
 | STANDBY (10) | Pico GPIO | **The only on/off control.** Low = standby (de-energised), high = running. `TB67S128FTG::set_enabled()`. |
 | ENABLE (11) | +3V3 (via the IOREF rail) | Permanently enabled in hardware. |
@@ -190,16 +190,34 @@ J1 ↔ U1, J2 ↔ U6, J3 ↔ U8, J4 ↔ U3.
 | 29 | (not connected) | | 30 | GND |
 
 These pins set the current limit (VREF), decay mode, AGC, torque and so on, and the firmware
-does not touch them. Two cautions:
+does not touch them (see §3.3 for the ones that affect noise). Notes:
 
-- **RESET (pin 3) only goes to the header.** Make sure your header configuration (or the
-  carrier itself) holds it at the inactive level; a floating RESET can make the driver
-  misbehave.
+- **RESET (pin 3) only goes to the header.** Pololu documents the carrier's RESET as low by
+  default, so leaving it unconnected is fine. Don't tie it high: that holds the driver at its
+  initial electrical angle.
 - **Pin 21 is drawn connected to the carrier's VM pin**, i.e. motor-supply potential, right
   next to logic-level pins. Verify this on the PCB before placing jumpers or wires on that
   part of the header. A slip could put motor voltage onto a 3.3 V net.
 
-### 3.3 Limit switches: H5 (X), H6 (Y), H7 (Z), JST-XH 3-pin
+### 3.3 Driver settings that affect noise and smoothness
+
+Motor noise has two sources: how the firmware commands the motion (fixed: see `CHANGES.md`,
+"motor noise during acceleration") and how the driver turns steps into coil current. The
+driver side is configured on the carrier and the J1–J4 headers, not in firmware. The facts
+below are from Pololu's documentation for the carrier
+(<https://www.pololu.com/product/2998>); the TB67S128FTG datasheet has the details.
+
+| Setting | Carrier default | Header pins (J1–J4) | Recommendation |
+|---|---|---|---|
+| **Microstepping** | full step (MODE pulled low) | — (driven by the Pico) | 1/16, set in firmware. Finer steps = smoother, quieter low-speed motion. |
+| **Decay mode** (MDT1, MDT0) | low, low = 37.5 % mixed decay | 23 (MDT1), 22 (MDT0) | Pololu recommends **both high = ADMD** (Advanced Dynamic Mixed Decay) for most applications. Tie both to 3.3 V (pin 1). **Pin 21 next to them may be at motor voltage (see above).** |
+| **Active Gain Control** (AGC, CLIM0/1, FLIM, BOOST, LTH) | AGC on | 11 (AGC), 12–13 (CLIM0/1), 14 (FLIM), 15 (BOOST), 16 (LTH) | AGC lowers the current under light load (bottom limit 75 % by default) and only acts at step frequencies of 450 Hz and above. At 1/16 that's ~8.4 mm/s on x/y and ~0.28 mm/s on z. If the sound changes as an axis crosses that speed, try AGC off (pin 11 low) to compare. |
+| **Current limit** | set by the carrier's potentiometer (VREF) | 2 (VREF) | Current limit (A) = VREF (V) × 1.56 with the default GAIN_SEL. Set it at or below the motor's rated current: too high makes motors louder and hotter, and microstepping only works when current limiting actually engages. Measure the current in series with one coil, in full-step mode, not at the supply. |
+| **Torque multiplier** (TORQE0–2) | 100 % | 24–26 | Leave at 100 % unless you need to reduce current dynamically. |
+
+Change one setting at a time and listen at a constant low speed and during a normal move.
+
+### 3.4 Limit switches: H5 (X), H6 (Y), H7 (Z), JST-XH 3-pin
 
 | Connector pin | Connection |
 |---|---|
@@ -217,7 +235,7 @@ and a pressed switch pulls the line to GND (**active-low**, `Mcp23s17Input` defa
   debounce filters short spikes; if false triggers persist, add a 4.7–10 kΩ external pull-up
   per switch.
 
-### 3.4 GPIO expander: MCP23S17 (U7)
+### 3.5 GPIO expander: MCP23S17 (U7)
 
 | Item | Wiring | Firmware |
 |---|---|---|
@@ -236,7 +254,7 @@ To add another switch on a spare pin, connect it between that J5 pin and a GND p
 create one more `Mcp23s17Input(mcp, 'A' or 'B', pin)` in `main.cpp`. Switches on port A share
 the existing SPI read; one on port B adds one more SPI read per servo cycle (~30 µs).
 
-### 3.5 Fan driver: Q1 IRLB8721 → H9, H10
+### 3.6 Fan driver: Q1 IRLB8721 → H9, H10
 
 - GPIO 22 (`SIG`) → 220 Ω → gate of Q1 (logic-level N-MOSFET, low-side switch).
 - 10 kΩ gate pull-down: **fans are off while the Pico is unpowered or in reset.**
@@ -245,7 +263,7 @@ the existing SPI read; one on port B adds one more SPI read per servo cycle (~30
 - Firmware: PWM at 100 % duty (`init_fan()` in `main.cpp`). If `MotionCore::begin()` rejects
   the configuration, the firmware blinks the fans at 2.5 Hz as a fault signal.
 
-### 3.6 Power
+### 3.7 Power
 
 | Rail | Source | Feeds |
 |---|---|---|

@@ -27,15 +27,18 @@ namespace {
 // ---------------------------------------------------------------------------------------
 // Mechanics (joint units are millimetres)
 // ---------------------------------------------------------------------------------------
-constexpr auto kStepMode = TB67S128FTG::StepMode::Quarter;
+// 1/16 microstepping (was 1/4 until 2026-12-14): much smoother and quieter at low speed. The MODE
+// pins are driven by the Pico, so this line is the only change needed. Step-rate budget at the
+// max velocities below: x/y 5,333 steps/s, z 8,000 steps/s (limit 20,000, see README).
+constexpr auto kStepMode = TB67S128FTG::StepMode::Sixteenth;
 constexpr float kFullStepsPerRev = 200.0f;
 constexpr float kMicrosteps = static_cast<float>(TB67S128FTG::microsteps(kStepMode));
 
 constexpr float kBeltMmPerRev = 20.0f * 3.0f;  // ASSUMED: 20-tooth pulley, 3 mm pitch belt (x, y)
 constexpr float kScrewMmPerRev = 2.0f;         // ASSUMED: 2 mm lead screw (z)
 
-constexpr float kXYStepsPerMm = kFullStepsPerRev * kMicrosteps / kBeltMmPerRev;  // 13.33
-constexpr float kZStepsPerMm = kFullStepsPerRev * kMicrosteps / kScrewMmPerRev;   // 400
+constexpr float kXYStepsPerMm = kFullStepsPerRev * kMicrosteps / kBeltMmPerRev;  // 53.33
+constexpr float kZStepsPerMm = kFullStepsPerRev * kMicrosteps / kScrewMmPerRev;   // 1600
 
 // Motor direction per joint: +1 = as wired, -1 = inverted. Checked on the machine (2026-12-10):
 // x homed the right way, y and z homed away from their switches, so y and z are inverted.

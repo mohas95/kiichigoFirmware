@@ -209,8 +209,8 @@ moment in time: the servo can be interrupted between any two instructions.
 | Data (in `MotionCore`) | Owner (writer) | Readers | How it's shared safely |
 |---|---|---|---|
 | `step_[i].rate` | servo | step ISR | `std::atomic<int32_t>`, a single 32-bit store/load |
-| `step_[i].count` | step ISR | servo, `publish_status` | atomic 32-bit; only the ISR writes |
-| `step_[i].phase/dir/pulse/dir_valid` | step ISR | nobody else | private to the ISR |
+| `step_[i].count`, `step_[i].phase`, `step_[i].dir` | step ISR | servo (`position()`) | atomic 32-bit values, read together with a retry loop (§7) |
+| `step_[i].pulse/dir_valid` | step ISR | nobody else | private to the ISR |
 | `js_[i]` (offset, v_cmd, hold, homed, switches, phase) | servo | servo | single context |
 | `state_`, `alarm_`, `enabled_`, playback fields | servo | servo | single context |
 | `setpoints_` queue | core 0 pushes | servo pops / peeks / clears | SPSC; see §10.3 |
@@ -360,7 +360,8 @@ and the code must finish well inside 25 µs for all joints.
 
 Each joint has a 32-bit unsigned accumulator `phase`. Every tick, the joint's *rate* is added to
 it. When it **wraps past 2³²**, that's one step. So the step frequency is exactly
-proportional to the rate:
+proportional to the rate. The accumulator starts at **half a step** (2³¹), so the first step
+fires after half a step of commanded travel (see "Sub-step position" below):
 
 ```
 steps per tick = |rate| / 2^32
@@ -386,12 +387,40 @@ steps_per_tick = v_cmd [units/s] x steps_per_unit [steps/unit] x step_period_us 
 rate           = steps_per_tick x 2^32        (signed; sign = direction)
 ```
 
-**Worked example, x axis at 100 mm/s:**
-`steps_per_unit` = 200 × 4 / 60 = 13.333 steps/mm, so 1333 steps/s.
-steps_per_tick = 1333 × 25e-6 = 0.0333, rate = 0.0333 × 2³² ≈ 143,165,577.
-The phase wraps every 30 ticks, giving a step every 750 µs. The fractional part carries over
-in the accumulator, so the *average* rate is exact even though individual intervals are
-quantised to ticks (this quantisation is the timing jitter, at most 25 µs).
+**Worked example, x axis at 100 mm/s** (1/16 microstepping):
+`steps_per_unit` = 200 × 16 / 60 = 53.33 steps/mm, so 5333 steps/s.
+steps_per_tick = 5333 × 25e-6 = 0.1333, rate = 0.1333 × 2³² ≈ 572,662,306.
+The phase wraps every 7.5 ticks on average, so steps come alternately 7 and 8 ticks apart
+(175 / 200 µs). The fractional part carries over in the accumulator, so the *average* rate is
+exact even though individual intervals are quantised to ticks (this quantisation is the timing
+jitter, at most 25 µs).
+
+### Sub-step position
+
+The accumulator also tells us **how far the joint has got toward its next step**. The servo
+uses that, so it sees a smooth position instead of one that jumps a whole step at a time:
+
+```
+sub-step fraction = (phase - 2^31) / 2^32        in [-0.5, +0.5), sign flipped when moving backwards
+position          = (count + offset + fraction) / steps_per_unit
+```
+
+```
+commanded position   ───────────────────────────────▶  (smooth, what the servo sees)
+                          |         |         |
+steps fire at         n+0.5     n+1.5     n+2.5        (the half-step boundaries)
+physical step         n    │ n+1     │ n+2     │ n+3   (= commanded position rounded)
+```
+
+Because the phase starts at half a step, a step fires exactly when the commanded position
+crosses a half-step boundary. **The motor's physical step is always the commanded position
+rounded to the nearest step**, and the reported position is never more than half a step from it.
+
+On a **direction change** the ISR sets `phase = -phase` (two's complement). That mirrors the
+progress around the current step, so the sub-step position is continuous through a reversal,
+and the next step in the new direction again fires at a half-step boundary. (An earlier version
+reset the phase instead; the half-step jump this caused showed up as acceleration spikes at
+every reversal.)
 
 ### The per-tick algorithm
 
@@ -403,7 +432,7 @@ flowchart TD
     C --> D{rate == 0?}
     D -- yes --> Z([next joint])
     D -- no --> E{direction differs<br/>from DIR pin?}
-    E -- yes --> F[set_direction<br/>skip stepping this tick<br/>= DIR setup time]
+    E -- yes --> F[set_direction, phase = -phase<br/>skip stepping this tick<br/>= DIR setup time]
     F --> Z
     E -- no --> G["phase += |rate|"]
     G --> H{wrapped?}
@@ -433,6 +462,9 @@ STEP  ___________╱╲_____╱╲__________________
   that lowers the pin. Could it wrap on that tick too? `begin()` guarantees
   `|steps_per_tick| ≤ 0.5`, i.e. `|rate| ≤ 2³¹`. After a wrap, `phase < |rate|`, so after
   one more add `phase < 2·|rate| ≤ 2³²`: **no wrap is possible on two consecutive ticks**.
+  A direction change can leave the mirrored phase close to 2³², so the first step in the new
+  direction may come on the very next tick. That's fine: the DIR-change tick itself had no
+  step, and after that wrap the argument above applies again.
   The pin is never asked to go high on the tick it goes low.
 - **Maximum step rate** = one step per two ticks = 1 / (2 × 25 µs) = **20 kHz per joint**.
   `begin()` rejects a `max_velocity` that would need more.
@@ -466,7 +498,7 @@ flowchart TD
     S([servo_update]) --> CMD["1. drain commands_ -> handle_command()<br/>(state changes, ACKs)"]
     CMD --> DROP["1b. not Idle/Running?<br/>discard setpoints (report once)"]
     DROP --> SW["2. update_switches()<br/>(read + debounce)"]
-    SW --> POS["3. p_act[i] = (count + offset) / steps_per_unit"]
+    SW --> POS["3. p_act[i] = position(i)<br/>(steps + sub-step fraction)"]
     POS --> ST{"4. per state:<br/>choose mode + target"}
     ST -- "Disabled / Alarm" --> HALT["Halt all"]
     ST -- Idle --> IDLE["Track(hold)<br/>try_start_stream()"]
@@ -514,10 +546,11 @@ flowchart LR
 #### (a) The tracking law (Track mode)
 
 ```
-e    = p_des - p_act                              position error (units)
-corr = 0                                          if |e| x |steps_per_unit| < 0.6 steps (deadband)
-corr = sign(e) x min( Kp x |e| , sqrt(2 x 0.8 x a_max x |e|) )   otherwise
+e    = p_des - p_act                              position error (units; p_act includes the sub-step fraction)
+corr = sign(e) x min( Kp x |e| , sqrt(2 x 0.8 x a_max x |e|) )
 v    = v_ff + corr
+
+settle: if v_ff == 0 and |e| < 0.5 step and |v|, |v_cmd| < 1 step/s:   v = v_cmd = 0
 ```
 
 - **`v_ff` (feed-forward)** is the slope of the current stream segment. When tracking well,
@@ -529,9 +562,17 @@ v    = v_ff + corr
   prevents overshoot: a pure P-controller with an acceleration limit would overshoot and
   oscillate on large moves. The 20 % margin absorbs the 1 ms discretisation.
 - The crossover is at `|e| = 1.6 a_max / Kp²`. For x (a = 300) that's 0.19 mm.
-- **Deadband (0.6 steps).** Position is quantised to whole steps. Without a deadband, a target
-  between two steps would make the joint hunt back and forth forever. 0.6 rather than 0.5
-  means that after one corrective step the error is inside the band.
+- **Why `p_act` includes the sub-step fraction.** With whole steps only, every step changes
+  `e` by a full step, and `Kp x e` jumps with it: 3.75 mm/s per step on x at quarter-stepping.
+  The acceleration limit turned those jumps into full-acceleration bursts, about every 10 ms
+  during acceleration and deceleration. That was the source of the "grinding" motor noise in
+  0.2.0. With the fraction, `e` changes smoothly.
+- **Settle rule.** Holding a fixed target (no feed-forward), the correction decays
+  exponentially toward zero and would never quite reach it. Once the joint is within half a
+  step and slower than 1 step/s, the velocity is set to exactly zero. That's a negligible
+  velocity jump, and it lets "at rest" mean `v_cmd == 0`, which homing, STOP and the Python
+  client rely on. The motor then sits on the step nearest the target (see §6). Being measured
+  smoothly, the joint can't hunt between two steps, so the old 0.6-step deadband is gone.
 
 ```
 corr (units/s)
@@ -543,8 +584,7 @@ corr (units/s)
    │      _--      ╱
    │   _-    min() = the lower of the two
    │ _/
-   └─┼──────────────────────────▶ |e|
-     deadband
+   └────────────────────────────▶ |e|
 ```
 
 #### (b) Soft-limit braking
@@ -582,16 +622,23 @@ This is the last stage, so **no path can produce a velocity jump** (except Halt/
 which deliberately stop dead). This one line is why the controller is safe against any
 setpoint the host sends.
 
-### Positions: `count + offset`
+### Positions: `count + offset + fraction`
 
 ```
-p_act = (step_[i].count + js_[i].offset_steps) / steps_per_unit
+p_act = (step_[i].count + js_[i].offset_steps + sub-step fraction) / steps_per_unit      (position())
 ```
 
-- `count` is the raw step counter; only the ISR changes it.
+- `count` is the raw step counter, and the fraction comes from `phase` and `dir` (§6). Only
+  the ISR changes them. The step interrupt can fire *while* the servo reads them, so
+  `position()` reads count, dir and phase, then re-reads count and dir and retries if either
+  changed. A step or direction change in the middle of the read can't produce a position that
+  is off by a step.
 - `offset_steps` is owned by the servo. **Setting a position** (homing, `SET_POSITION`)
-  only changes the offset: `offset = round(p x spu) - count`. The ISR's counter is never
-  touched, so there is no race with the interrupt.
+  only changes the offset, choosing the whole-step value that puts `position()` within half
+  a step of the requested value. The ISR's state is never touched, so there is no race with
+  the interrupt.
+- STATUS reports this same `position()`, so the host and the servo always agree. The motor is
+  physically on the nearest whole step.
 - A negative `steps_per_unit` inverts the joint everywhere automatically: positive units →
   negative rate → DIR low.
 
@@ -612,29 +659,53 @@ Soft limits and `requires_homing` both depend on it.
 
 ### Segments
 
-Setpoints arrive every `stream_period` (T = 10 ms). The servo runs 10× faster, so it
-**interpolates linearly** between the previous setpoint (`seg_from_`) and the next one
-(`seg_to_`), using `seg_t_` (time into the segment):
+Setpoints arrive every `stream_period` (T = 10 ms). The servo runs 10× faster, so between
+the previous setpoint (`seg_from_`) and the next one (`seg_to_`) it follows a **monotone cubic
+Hermite curve**, using `seg_t_` (time into the segment). Position *and velocity* are
+continuous from one segment to the next:
 
 ```
-position
-   ▲                                 ● sp3
-   │                       ● sp2   ╱
-   │             ● sp1  ╱‾‾‾‾‾‾‾‾‾╱      ● = setpoints (every T = 10 ms)
-   │   ● sp0  ╱‾‾‾‾‾‾‾╱                   ─ = p_des, interpolated every 1 ms
-   │   ╱‾‾‾‾‾╱
+position                                            ● = setpoints (every T = 10 ms)
+   ▲                                  ●             ─ = p_des, evaluated every 1 ms
+   │                          _.-‾‾‾‾
+   │                 ●  _.-‾‾‾                      velocity at each setpoint (the tangents u)
+   │          _.-‾‾‾‾                               is chosen from the slopes on either side,
+   │   ●_.-‾‾‾                                      so there are no corners
    └───┼─────────┼─────────┼─────────┼──▶ time
        │  seg A  │  seg B  │  seg C  │
-          v_ff = (sp1 - sp0) / T, and so on
 ```
+
+The curve between two setpoints is defined by their positions and a **velocity (tangent) at
+each end**. `begin_segment()` fixes both when the segment starts:
+
+- **Start velocity** = the previous segment's end velocity. This guarantees continuity.
+- **End velocity** = from the slopes either side of the new setpoint: `slope_in` (this
+  segment) and `slope_out` (toward the *next* queued setpoint, peeked from the buffer, which
+  prefill normally keeps non-empty). It uses Fritsch–Carlson limiting: zero at a peak or
+  valley, or next to a flat segment; otherwise the average slope, capped at 3× the smaller one.
+  If no next setpoint is queued, the end velocity is 0 (plan to arrive at rest).
+
+Two properties matter:
+
+- **No corners → no acceleration chatter.** Linear interpolation (0.2.0) made the feed-forward
+  velocity a staircase that changed every 10 ms. Combined with whole-step feedback (§7), that
+  produced the 100 Hz bang-bang acceleration heard as grinding.
+- **Monotone → never overshoots a setpoint.** A plain spline (Catmull-Rom) was tried first. It
+  swung slightly *backwards* when starting from rest, which drove a joint resting on a limit
+  switch into it and raised an alarm (caught by `limit_switch_alarm_and_escape`). Fritsch–Carlson
+  tangents keep the curve between neighbouring setpoints.
+
+Tangents are fixed when a segment starts, so a setpoint arriving mid-segment can't bend the
+curve being played.
 
 `run_playback()` each servo cycle:
 
 1. `seg_t_ += dt`.
-2. **While** `seg_t_ >= T`: pop the next setpoint. If there is one, the segment shifts
-   (`from = to`, `to = new`, `seg_t_ -= T`) and `last_seq_` is updated. If the buffer is
-   empty, see underrun below.
-3. `p_des = from + (to - from) x seg_t_/T`, `v_ff = (to - from)/T`.
+2. **While** `seg_t_ >= T`: pop the next setpoint. If there is one, `begin_segment()` shifts
+   the segment (`from = to`, `to = new`, `seg_t_ -= T`) and computes the end tangent, and
+   `last_seq_` is updated. If the buffer is empty, see underrun below.
+3. Evaluate the Hermite curve at `t = seg_t_ / T`: `p_des = from + h01·Δ + h10·u_from·T + h11·u_to·T`,
+   and `v_ff` is its derivative.
 
 The `while` (not `if`) lets playback catch up if more than one boundary passed in one cycle.
 
@@ -676,7 +747,7 @@ stateDiagram-v2
     Stopping --> Idle: all v_cmd == 0<br/>(EVENT STOPPED)
 ```
 
-- **Underrun:** hold the last setpoint (`seg_from = seg_to`, `v_ff = 0`), raise
+- **Underrun:** hold the last setpoint (`seg_from = seg_to`, tangents and `v_ff` = 0), raise
   `EVENT STREAM_UNDERRUN` once, set STATUS flag bit 0. The tracking law brings the joint to
   rest at the last target, under the acceleration limit.
 - **Watchdog:** `underrun_us_` accumulates while starved; at `watchdog_timeout_us` (100 ms)
@@ -947,8 +1018,8 @@ copies again. The writer never blocks, which is the property the real-time side 
 | `StepDirDriver` | STEP, DIR, optional EN | EN to its active level | Generic: A4988, DRV8825, TMC2209 (step/dir), DM542… `invert_dir` flips DIR. |
 
 TB67S128FTG mode pins (same mapping as the 0.1 firmware): the binary mode index goes on
-MODE2..MODE0. Full = 000, Half = 001, **Quarter = 010** (used on this board), 1/8 = 011,
-1/16 = 100, 1/32 = 101, 1/64 = 110, 1/128 = 111.
+MODE2..MODE0. Full = 000, Half = 001, Quarter = 010, 1/8 = 011, **1/16 = 100** (used on this
+board; it was Quarter in 0.2.0), 1/32 = 101, 1/64 = 110, 1/128 = 111.
 
 ### MCP23S17 and switch inputs
 
@@ -1106,6 +1177,9 @@ interfaces, so the tests plug in fakes:
 | `homing_sequence_finds_switch`, `homing_fails_without_switch_hit` | homing accuracy and the failure guard |
 | `estop_halts_immediately_and_unhomes_moving_joints`, `disable_rejected_while_moving` | e-stop and state rules |
 | `setpoints_dropped_outside_idle_and_running` | points sent during homing are discarded and reported once |
+| `homing_on_inverted_axis` | homing with a negative `steps_per_unit` |
+| `acceleration_is_smooth_on_short_and_long_moves`, `motion_is_smooth_through_direction_reversals` | commanded acceleration follows the trajectory (no 100 Hz chatter); these fail on 0.2.0 |
+| `stream_never_overshoots_between_setpoints` | monotone interpolation stays within the setpoints |
 | `config_validation` | `begin()` rejects impossible configs |
 | `hostlink_*` | protocol dispatch, error replies, INFO fits with 8 joints |
 | `write_reference_frames` | dumps real frames for the Python cross-check |
@@ -1230,6 +1304,10 @@ Breaking any of these causes bugs that tests may not catch. Re-read before chang
     fields, recheck the size (`hostlink_info_fits_with_eight_long_named_joints`).
 14. **Soft limits must sit inside the switches**, or clamped motion will trigger the switch.
 15. **Position changes only via `set_position()` (offset)**, never by writing `count`.
+16. **The servo reads step state only through `position()`.** Its retry loop is what makes
+    reading count, dir and phase safe against the step interrupt.
+17. **Keep the interpolation monotone.** Any new interpolation scheme must not swing past
+    setpoints; `stream_never_overshoots_between_setpoints` and the limit-switch tests check this.
 
 ---
 
@@ -1239,7 +1317,8 @@ Breaking any of these causes bugs that tests may not catch. Re-read before chang
 |---|---|
 | **Joint units** | The unit you chose for a joint (mm, deg, ...). Everything except `steps_per_unit` is in these. |
 | **Setpoint** | One absolute target position for every joint, streamed every `stream_period`. |
-| **Segment** | The interval between two consecutive setpoints; interpolated linearly. |
+| **Segment** | The interval between two consecutive setpoints; interpolated with a monotone cubic. |
+| **Sub-step fraction** | How far the DDA has progressed toward the next step; makes the measured position smooth. |
 | **Prefill** | Setpoints buffered before playback starts (jitter absorber). |
 | **Underrun** | Buffer empty at a segment boundary; the controller holds the last target. |
 | **Watchdog** | Stops motion if underrun lasts `watchdog_timeout_us`. |
