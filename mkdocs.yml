@@ -1,0 +1,114 @@
+site_name: kiichigo motion
+site_description: Setpoint-streaming stepper motion control for the RP2040 / RP2350
+site_url: https://mohas95.github.io/kiichigoFirmware/
+repo_url: https://github.com/mohas95/kiichigoFirmware
+repo_name: mohas95/kiichigoFirmware
+edit_uri: edit/main/docs/
+copyright: kiichigoFirmware · see LICENSE
+
+docs_dir: docs
+exclude_docs: |
+  requirements.txt
+
+theme:
+  name: material
+  logo: assets/images/logo-light.png
+  favicon: assets/images/favicon.png
+  palette:
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: black
+      accent: yellow
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: black
+      accent: amber
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.indexes
+    - navigation.instant
+    - toc.follow
+    - search.highlight
+    - search.suggest
+    - content.code.copy
+    - content.action.edit
+
+extra_css:
+  - stylesheets/extra.css
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - footnotes
+  - def_list
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.arithmatex:
+      generic: true
+  - pymdownx.snippets:
+      base_path: ["."]
+      check_paths: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - toc:
+      permalink: true
+
+extra_javascript:
+  - javascripts/katex.js
+  - https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js
+  - https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/mohas95/kiichigoFirmware
+
+validation:
+  links:
+    anchors: warn
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - getting-started/index.md
+      - First power-up: getting-started/first-power-up.md
+      - Simulator and tests: getting-started/testing.md
+  - Concepts:
+      - concepts/index.md
+      - Stepper motors and drivers: concepts/steppers.md
+      - Microstepping: concepts/microstepping.md
+      - What limits speed: concepts/speed-limits.md
+      - Generating step pulses: concepts/step-generation.md
+      - Motion control and streaming: concepts/motion-control.md
+      - States, limits and homing: concepts/safety.md
+  - Guides:
+      - Python host: guides/python-host.md
+      - Using the library: guides/library.md
+      - Tuning speed and acceleration: guides/tuning.md
+  - Reference:
+      - Configuration: reference/configuration.md
+      - Protocol: reference/protocol.md
+  - Hardware:
+      - kiichigo board: hardware/kiichigo_board.md
+  - Architecture: ARCHITECTURE.md
+  - Project:
+      - Roadmap: roadmap.md
+      - Changelog: changelog.md

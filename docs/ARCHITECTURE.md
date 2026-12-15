@@ -8,7 +8,7 @@ This guide covers the generic library and how it is structured. Everything speci
 kiichigo board (schematic, pin map, the signal chain from host to motor connectors) is in
 [hardware/kiichigo_board.md](hardware/kiichigo_board.md).
 
-Read it in order the first time. Later, jump to the section you need. Sections 11 and 12
+Read it in order the first time. Later, jump to the section you need. Sections 14 and 15
 (the cookbook and the invariants) are the ones to re-read before any change.
 
 **Contents**

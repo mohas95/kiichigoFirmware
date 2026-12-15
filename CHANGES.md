@@ -8,6 +8,17 @@ without digging through commits.
 ## Unreleased
 
 ### Documentation
+- **Documentation site** (<https://mohas95.github.io/kiichigoFirmware/>), built with MkDocs
+  Material from `mkdocs.yml` + `docs/`. `.github/workflows/docs.yml` rebuilds it and publishes
+  it to the `gh-pages` branch on every push to `main` that touches the docs; this replaces the
+  earlier Jekyll placeholder on that branch. New pages: getting started, a Concepts section
+  (stepper motors and drivers, microstepping and torque, what limits speed, step generation
+  and PIO, motion control and streaming, states/limits/homing), guides (Python host, using the
+  library, tuning speed and acceleration), configuration and protocol reference, roadmap, and
+  the changelog. ARCHITECTURE.md and the board reference are published as they are.
+- README shortened to an overview and quick start; the detailed usage sections moved to the
+  site (and `docs/`), so there is one copy of each.
+- ARCHITECTURE.md: fixed the intro's pointer to the cookbook and invariants (sections 14 and 15).
 - Renamed `changes.md` → `CHANGES.md` (conventional name, sorts next to README).
 - Added `docs/ARCHITECTURE.md`: maintainer's guide with diagrams covering execution contexts
   and data ownership, startup, message flows, the DDA step generator, the servo pipeline,
