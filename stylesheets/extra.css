@@ -34,3 +34,8 @@
   border-color: currentColor;
 }
 .md-typeset .md-button--primary:hover { background-color: #ffd84d; border-color: #ffd84d; color: #111; }
+
+/* Portrait demo video beside its description */
+.kf-demo { display: grid; grid-template-columns: minmax(0, 340px) 1fr; gap: 1.5rem; align-items: start; margin: 1rem 0 2rem; }
+.kf-demo video { width: 100%; border-radius: 6px; background: #000; }
+@media (max-width: 760px) { .kf-demo { grid-template-columns: 1fr; } .kf-demo video { max-width: 360px; margin: 0 auto; } }
