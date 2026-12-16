@@ -20,6 +20,21 @@ acceleration limits, limit switches, homing, soft limits, and stopping if the ho
 <video autoplay loop muted playsinline src="assets/video/motion.mp4" aria-label="The kiichigo test rig moving a carriage"></video>
 </div>
 
+## In the greenhouse
+
+<div class="kf-demo" markdown>
+<video controls playsinline preload="none" poster="assets/images/gantry-greenhouse-poster.jpg" src="assets/video/gantry-greenhouse.mp4" aria-label="The HORTIS gantry moving over a plant tray in a greenhouse, driven by kiichigo motion"></video>
+<div markdown>
+The HORTIS gantry in a greenhouse, running kiichigo motion on the kiichigo motherboard. The host
+streams the trajectory; the Pico turns it into synchronised step pulses for the x, y and z axes.
+Turn the sound on to hear the motors.
+
+- **Host:** the [HORTIS](https://github.com/Horticultural-Observation-and-Robotics/hortis_interface) motion plugin, streaming setpoints at 100 Hz
+- **Controller:** Raspberry Pi Pico 2 W, three TB67S128FTG drivers at 1/16 microstepping
+- **Hardware:** [kiichigo board reference](hardware/kiichigo_board.md)
+</div>
+</div>
+
 ## What's in the repository
 
 | Part | Path | What it is |
