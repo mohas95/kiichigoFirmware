@@ -20,18 +20,17 @@ acceleration limits, limit switches, homing, soft limits, and stopping if the ho
 <video autoplay loop muted playsinline src="assets/video/motion.mp4" aria-label="The kiichigo test rig moving a carriage"></video>
 </div>
 
-## In the greenhouse
+## See it move
 
 <div class="kf-demo" markdown>
-<video controls playsinline preload="none" poster="assets/images/gantry-greenhouse-poster.jpg" src="assets/video/gantry-greenhouse.mp4" aria-label="The HORTIS gantry moving over a plant tray in a greenhouse, driven by kiichigo motion"></video>
+<iframe src="https://www.youtube-nocookie.com/embed/JAJsgOjdFUc" title="kiichigo motion driving a three-axis gantry" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
 <div markdown>
-The HORTIS gantry in a greenhouse, running kiichigo motion on the kiichigo motherboard. The host
-streams the trajectory; the Pico turns it into synchronised step pulses for the x, y and z axes.
-Turn the sound on to hear the motors.
+A three-axis gantry running kiichigo motion on the kiichigo motherboard: a Raspberry Pi Pico 2 W
+and three TB67S128FTG drivers at 1/16 microstepping. The host streams the trajectory; the Pico
+turns it into synchronised step pulses for every axis.
 
-- **Host:** the [HORTIS](https://github.com/Horticultural-Observation-and-Robotics/hortis_interface) motion plugin, streaming setpoints at 100 Hz
-- **Controller:** Raspberry Pi Pico 2 W, three TB67S128FTG drivers at 1/16 microstepping
-- **Hardware:** [kiichigo board reference](hardware/kiichigo_board.md)
+[Watch on YouTube](https://youtube.com/shorts/JAJsgOjdFUc) ·
+[Board reference](hardware/kiichigo_board.md)
 </div>
 </div>
 
@@ -109,3 +108,11 @@ flowchart LR
     [Architecture](ARCHITECTURE.md)
 
 </div>
+
+## Projects using kiichigo motion
+
+| Project | What it does with kiichigo motion |
+|---|---|
+| [HORTIS](https://github.com/Horticultural-Observation-and-Robotics/hortis_interface) | Greenhouse monitoring platform; its `motion` plugin drives a plant-scanning gantry through the Python `Controller`. |
+
+Using kiichigo motion in your own project? Open a pull request to add it here.
