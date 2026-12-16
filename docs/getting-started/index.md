@@ -8,8 +8,8 @@ yet? Skip to [the simulator](#no-hardware-use-the-simulator).
 You need the Pico SDK 2.1.x toolchain. The Raspberry Pi Pico VS Code extension installs everything.
 
 ```bash
-git clone git@github.com:mohas95/kiichigoFirmware.git
-cd kiichigoFirmware
+git clone git@github.com:mohas95/kiichigoMotion.git
+cd kiichigoMotion
 cmake -S . -B build            # board defaults to pico2_w (set -DPICO_BOARD=pico for RP2040)
 cmake --build build -j
 ```

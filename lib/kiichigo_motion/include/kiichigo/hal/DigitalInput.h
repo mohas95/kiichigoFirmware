@@ -1,17 +1,22 @@
 #pragma once
-// A boolean input such as a limit switch.
-//
-// read() must return the *logical* state: true when the switch is pressed / active,
-// regardless of whether the wiring is active-low or active-high. Concrete classes handle
-// polarity. read() is called once per servo cycle (default 1 kHz) from the motion core,
-// so it may do a short bus transaction (e.g. SPI to a GPIO expander) but must not block
-// for long. Debouncing is done by the motion core.
+/// @file
+/// @brief Switch interface: a boolean input such as a limit switch.
 
 namespace kiichigo {
 
+/// A boolean input such as a limit switch.
+///
+/// Shipped implementations: pico::GpioInput (a Pico pin) and pico::Mcp23s17Input (a pin on
+/// an MCP23S17 expander). Debouncing is done by MotionCore, not here.
 class DigitalInput {
 public:
     virtual ~DigitalInput() = default;
+
+    /// Returns the *logical* state: true when the switch is pressed / active, whether the
+    /// wiring is active-low or active-high (concrete classes handle polarity).
+    ///
+    /// Called once per servo cycle (default 1 kHz) on the motion side. It may do a short bus
+    /// transaction (e.g. SPI to a GPIO expander) but must not block for long.
     virtual bool read() = 0;
 };
 

@@ -1,4 +1,4 @@
-# kiichigoFirmware
+# kiichigo Motion
 
 Setpoint-streaming stepper motion control for the RP2040 / RP2350, built for robots.
 
@@ -18,7 +18,7 @@ This repository contains three things:
 
 Plus `tests/`: native unit tests and a **real-time simulator**, so you can run host code with no hardware.
 
-> **Documentation site:** <https://mohas95.github.io/kiichigoFirmware/>
+> **Documentation site:** <https://mohas95.github.io/kiichigoMotion/>
 >
 > **Maintaining or changing the code?** Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): a
 > detailed walkthrough of every part, with diagrams, a cookbook and the invariants to keep.
@@ -75,8 +75,8 @@ Plus `tests/`: native unit tests and a **real-time simulator**, so you can run h
 Requirements: the Pico SDK 2.1.x toolchain (the Raspberry Pi Pico VS Code extension installs everything).
 
 ```bash
-git clone git@github.com:mohas95/kiichigoFirmware.git
-cd kiichigoFirmware
+git clone git@github.com:mohas95/kiichigoMotion.git
+cd kiichigoMotion
 cmake -S . -B build            # board defaults to pico2_w (set -DPICO_BOARD=pico for RP2040)
 cmake --build build -j
 ```
@@ -117,32 +117,36 @@ The simulator runs the **same** `MotionCore` and `HostLink` code as the firmware
 with simulated motors and limit switches (Linux/macOS).
 
 > **Before homing real hardware**, work through the
-> [first power-up checklist](https://mohas95.github.io/kiichigoFirmware/getting-started/first-power-up/):
+> [first power-up checklist](https://mohas95.github.io/kiichigoMotion/getting-started/first-power-up/):
 > several values in `firmware/main.cpp` are marked **ASSUMED**.
 
 ## Documentation
 
-**Full documentation: <https://mohas95.github.io/kiichigoFirmware/>**
+**Full documentation: <https://mohas95.github.io/kiichigoMotion/>**
 
 | Topic | Page |
 |---|---|
-| First power-up checklist (verify units, directions, limits) | [Getting started](https://mohas95.github.io/kiichigoFirmware/getting-started/first-power-up/) |
-| How steppers, drivers, microstepping and streaming work | [Concepts](https://mohas95.github.io/kiichigoFirmware/concepts/) |
-| Python host API | [Python host](https://mohas95.github.io/kiichigoFirmware/guides/python-host/) |
-| Using the library in your own firmware | [Using the library](https://mohas95.github.io/kiichigoFirmware/guides/library/) |
-| Raising speed and acceleration | [Tuning](https://mohas95.github.io/kiichigoFirmware/guides/tuning/) |
-| Configuration fields, wire protocol | [Configuration](https://mohas95.github.io/kiichigoFirmware/reference/configuration/), [Protocol](https://mohas95.github.io/kiichigoFirmware/reference/protocol/) |
-| Tests and the simulator | [Simulator and tests](https://mohas95.github.io/kiichigoFirmware/getting-started/testing/) |
-| Limitations and roadmap | [Roadmap](https://mohas95.github.io/kiichigoFirmware/roadmap/) |
+| First power-up checklist (verify units, directions, limits) | [Getting started](https://mohas95.github.io/kiichigoMotion/getting-started/first-power-up/) |
+| How steppers, drivers, microstepping and streaming work | [Concepts](https://mohas95.github.io/kiichigoMotion/concepts/) |
+| Python host API | [Python host](https://mohas95.github.io/kiichigoMotion/guides/python-host/) |
+| Using the library in your own firmware | [Using the library](https://mohas95.github.io/kiichigoMotion/guides/library/) |
+| Raising speed and acceleration | [Tuning](https://mohas95.github.io/kiichigoMotion/guides/tuning/) |
+| Full API reference (Python `Controller`, C++ classes) | [API](https://mohas95.github.io/kiichigoMotion/api/) |
+| Configuration fields, wire protocol | [Configuration](https://mohas95.github.io/kiichigoMotion/reference/configuration/), [Protocol](https://mohas95.github.io/kiichigoMotion/reference/protocol/) |
+| Tests and the simulator | [Simulator and tests](https://mohas95.github.io/kiichigoMotion/getting-started/testing/) |
+| Limitations and roadmap | [Roadmap](https://mohas95.github.io/kiichigoMotion/roadmap/) |
 
 The same pages are in [`docs/`](docs/) as Markdown. The site is rebuilt and published to the
 `gh-pages` branch by `.github/workflows/docs.yml` on every push to `main` that touches
-`docs/`, `mkdocs.yml` or `CHANGES.md`. To preview it locally:
+`docs/`, `mkdocs.yml`, `CHANGES.md`, the library headers or the Python package. To preview it locally:
 
 ```bash
 pip install -r docs/requirements.txt
 mkdocs serve                       # http://127.0.0.1:8000
 ```
+
+The API pages are generated from the code: install [Doxygen](https://www.doxygen.nl) too for
+the C++ ones (`apt install doxygen` / `brew install doxygen`).
 
 ## License
 

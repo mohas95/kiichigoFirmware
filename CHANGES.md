@@ -8,7 +8,7 @@ without digging through commits.
 ## Unreleased
 
 ### Documentation
-- **Documentation site** (<https://mohas95.github.io/kiichigoFirmware/>), built with MkDocs
+- **Documentation site** (<https://mohas95.github.io/kiichigoMotion/>), built with MkDocs
   Material from `mkdocs.yml` + `docs/`. `.github/workflows/docs.yml` rebuilds it and publishes
   it to the `gh-pages` branch on every push to `main` that touches the docs; this replaces the
   earlier Jekyll placeholder on that branch. New pages: getting started, a Concepts section
@@ -16,6 +16,12 @@ without digging through commits.
   and PIO, motion control and streaming, states/limits/homing), guides (Python host, using the
   library, tuning speed and acceleration), configuration and protocol reference, roadmap, and
   the changelog. ARCHITECTURE.md and the board reference are published as they are.
+- **API reference** on the site, generated from the code on every build: the Python package
+  from its docstrings (mkdocstrings), the C++ library from its headers (Doxygen XML turned into
+  pages by `docs/api/gen_cpp.py`). Public header comments converted from `//` to Doxygen `///`
+  and completed (parameters, return values, every public field and enum value); Python
+  docstrings written for every public class and function. Comments and docstrings only: the
+  compiled code is unchanged. ARCHITECTURE.md §14 explains how to document an API change.
 - README shortened to an overview and quick start; the detailed usage sections moved to the
   site (and `docs/`), so there is one copy of each.
 - ARCHITECTURE.md: fixed the intro's pointer to the cookbook and invariants (sections 14 and 15).

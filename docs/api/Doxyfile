@@ -1,0 +1,23 @@
+# Doxygen settings for the C++ API pages. Only XML is generated: docs/api/gen_cpp.py turns
+# it into Markdown pages during the MkDocs build. Paths are relative to the repository root.
+PROJECT_NAME           = kiichigo_motion
+INPUT                  = lib/kiichigo_motion/include
+RECURSIVE              = YES
+FILE_PATTERNS          = *.h
+OUTPUT_DIRECTORY       = build-docs/doxygen
+GENERATE_XML           = YES
+GENERATE_HTML          = NO
+GENERATE_LATEX         = NO
+XML_PROGRAMLISTING     = NO
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = NO
+EXTRACT_STATIC         = YES
+JAVADOC_AUTOBRIEF      = YES
+MARKDOWN_SUPPORT       = YES
+INHERIT_DOCS           = YES
+FULL_PATH_NAMES        = YES
+STRIP_FROM_PATH        = lib/kiichigo_motion/include
+ENABLE_PREPROCESSING   = YES
+MACRO_EXPANSION        = NO
+QUIET                  = YES
+WARN_IF_UNDOCUMENTED   = NO

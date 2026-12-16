@@ -1,9 +1,6 @@
 #pragma once
-// Fixed-size, lock-free, single-producer / single-consumer ring buffer.
-//
-// Safe for exactly one producer context and one consumer context (e.g. core 0 -> core 1,
-// or main loop -> ISR). Only uses atomic load/store, so it is lock-free on Cortex-M0+
-// (RP2040) as well as Cortex-M33 (RP2350). No heap allocation.
+/// @file
+/// @brief SpscQueue: a lock-free single-producer / single-consumer ring buffer.
 
 #include <atomic>
 #include <cstddef>
@@ -11,14 +8,24 @@
 
 namespace kiichigo {
 
+/// Fixed-size, lock-free, single-producer / single-consumer ring buffer.
+///
+/// Safe for exactly one producer context and one consumer context (e.g. core 0 → core 1, or
+/// main loop → interrupt). Uses only atomic loads and stores, so it is lock-free on the
+/// Cortex-M0+ (RP2040) as well as the Cortex-M33 (RP2350). No heap allocation.
+///
+/// @tparam T element type (copied in and out)
+/// @tparam N capacity, a power of two
 template <typename T, size_t N>
 class SpscQueue {
     static_assert(N >= 2 && (N & (N - 1)) == 0, "capacity must be a power of two");
 
 public:
+    /// Maximum number of queued items.
     static constexpr size_t capacity() { return N; }
 
-    // Producer side.
+    /// Producer side: appends a copy of `item`.
+    /// @return false if the queue is full.
     bool push(const T& item) {
         const uint32_t head = head_.load(std::memory_order_relaxed);
         const uint32_t tail = tail_.load(std::memory_order_acquire);
@@ -28,7 +35,8 @@ public:
         return true;
     }
 
-    // Consumer side.
+    /// Consumer side: removes the oldest item into `out`.
+    /// @return false if the queue is empty.
     bool pop(T& out) {
         const uint32_t tail = tail_.load(std::memory_order_relaxed);
         const uint32_t head = head_.load(std::memory_order_acquire);
@@ -38,7 +46,7 @@ public:
         return true;
     }
 
-    // Consumer side: look at the oldest item without removing it.
+    /// Consumer side: the oldest item without removing it, or nullptr if empty.
     const T* peek() const {
         const uint32_t tail = tail_.load(std::memory_order_relaxed);
         const uint32_t head = head_.load(std::memory_order_acquire);
@@ -46,13 +54,14 @@ public:
         return &buf_[tail & (N - 1)];
     }
 
-    // Consumer side: discard everything currently queued.
+    /// Consumer side: discards everything currently queued.
     void clear() { tail_.store(head_.load(std::memory_order_acquire), std::memory_order_release); }
 
-    // Either side (approximate while the other side is active).
+    /// Number of queued items. Either side; approximate while the other side is active.
     size_t size() const {
         return head_.load(std::memory_order_acquire) - tail_.load(std::memory_order_acquire);
     }
+    /// True if size() is 0.
     bool empty() const { return size() == 0; }
 
 private:

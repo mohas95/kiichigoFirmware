@@ -1,11 +1,6 @@
 #pragma once
-// HostLink: speaks the binary protocol over a ByteStream and feeds a MotionCore.
-//
-// Call poll(now_us) continuously from the host-side context (core 0 on the Pico). It
-//   * decodes incoming frames and forwards setpoints / commands to the MotionCore,
-//   * answers PING and GET_INFO directly,
-//   * forwards ACK / EVENT messages produced by the MotionCore,
-//   * sends a STATUS frame every ControllerConfig::status_period_us.
+/// @file
+/// @brief HostLink: the binary host protocol over a ByteStream.
 
 #include <cstddef>
 #include <cstdint>
@@ -16,14 +11,25 @@
 
 namespace kiichigo {
 
+/// Speaks the binary protocol over a ByteStream and feeds a MotionCore.
+///
+/// Runs on the host side (core 0 on the Pico). Each poll():
+/// - decodes incoming frames and forwards setpoints and commands to the MotionCore;
+/// - answers PING and GET_INFO directly;
+/// - forwards the ACK and EVENT messages the MotionCore produces;
+/// - sends a STATUS frame every ControllerConfig::status_period_us.
 class HostLink {
 public:
+    /// Both references must outlive the HostLink.
     HostLink(MotionCore& core, ByteStream& io);
 
+    /// Processes received bytes, forwards events and sends STATUS when due. Call continuously.
+    /// @param now_us monotonic time in microseconds.
     void poll(uint64_t now_us);
 
-    // Counters, useful for debugging.
+    /// Valid frames received so far (debugging aid).
     uint32_t frames_received() const { return rx_frames_; }
+    /// Frames dropped for a bad CRC, bad COBS or overflow (debugging aid).
     uint32_t frame_errors() const { return rx_errors_; }
 
 private:

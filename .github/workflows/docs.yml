@@ -1,5 +1,5 @@
 # Builds the documentation site (mkdocs.yml + docs/) and publishes it to the gh-pages branch.
-# GitHub Pages serves that branch at https://mohas95.github.io/kiichigoFirmware/
+# GitHub Pages serves that branch at https://mohas95.github.io/kiichigoMotion/
 name: docs
 
 on:
@@ -9,6 +9,8 @@ on:
       - "docs/**"
       - "mkdocs.yml"
       - "CHANGES.md"
+      - "lib/kiichigo_motion/include/**"   # C++ API pages
+      - "host/python/kiichigo/**"          # Python API pages
       - ".github/workflows/docs.yml"
   workflow_dispatch:        # "Run workflow" button in the Actions tab
 
@@ -32,8 +34,12 @@ jobs:
           cache: pip
           cache-dependency-path: docs/requirements.txt
       - run: pip install -r docs/requirements.txt
+      - name: Install Doxygen (C++ API pages)
+        run: sudo apt-get update && sudo apt-get install -y doxygen
       - name: Configure git author
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
       - run: mkdocs gh-deploy --force --strict
+        env:
+          DISABLE_MKDOCS_2_WARNING: "true"

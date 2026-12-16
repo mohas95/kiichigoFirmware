@@ -1,23 +1,6 @@
 #pragma once
-// MotionCore: the hardware-independent heart of the library.
-//
-// Two "sides", meant to run in different execution contexts:
-//
-//   Motion side (core 1 on the Pico)
-//     step_tick()       call every ControllerConfig::step_period_us from a timer interrupt.
-//                       Integer-only DDA step generator, a few GPIO writes per joint.
-//     servo_update(t)   call every ControllerConfig::servo_period_us from a thread/loop.
-//                       Executes commands, reads limit switches, interpolates the setpoint
-//                       stream, applies velocity/acceleration/soft limits, runs homing,
-//                       and sets each joint's step rate for step_tick().
-//
-//   Host side (core 0 on the Pico; normally driven by HostLink)
-//     push_setpoint(), push_command(), pop_event(), read_status()
-//
-// The sides communicate only through lock-free SPSC queues and a seqlock-protected status
-// snapshot, so each side may run on its own core without locks.
-//
-// Nothing here includes Pico SDK headers: the same code runs in the native unit tests.
+/// @file
+/// @brief MotionCore: the hardware-independent heart of the library.
 
 #include <atomic>
 #include <cstddef>
@@ -29,35 +12,76 @@
 
 namespace kiichigo {
 
+/// The hardware-independent motion controller: step generation, servo loop, stream
+/// playback, limits, homing and the state machine.
+///
+/// It has two sides, meant to run in different execution contexts:
+///
+/// | Side | Runs on (Pico) | Methods |
+/// |---|---|---|
+/// | Motion | core 1 | step_tick() from a timer interrupt every ControllerConfig::step_period_us; servo_update() every ControllerConfig::servo_period_us |
+/// | Host | core 0, normally through HostLink | push_setpoint(), push_command(), pop_event(), read_status() |
+///
+/// The sides communicate only through lock-free single-producer/single-consumer queues and a
+/// seqlock-protected status snapshot, so each may run on its own core without locks. On the
+/// Pico, pico::run() or pico::start_motion_core() drive the motion side for you.
+///
+/// Nothing here includes Pico SDK headers: the same code runs in the native unit tests and
+/// the simulator.
 class MotionCore {
 public:
-    static constexpr size_t kSetpointQueueSize = 64;
-    static constexpr size_t kCommandQueueSize = 16;
-    static constexpr size_t kEventQueueSize = 32;
+    static constexpr size_t kSetpointQueueSize = 64;  ///< setpoint buffer capacity
+    static constexpr size_t kCommandQueueSize = 16;   ///< command queue capacity
+    static constexpr size_t kEventQueueSize = 32;     ///< event queue capacity
 
+    /// Copies the configuration. `joints` must point to `joint_count` entries
+    /// (1..kMaxJoints); the drivers and switches they reference must outlive the MotionCore.
     MotionCore(const ControllerConfig& config, const JointConfig* joints, uint8_t joint_count);
 
-    // Validate the configuration and put all drivers in a safe (disabled) state.
-    // Returns nullptr on success, otherwise a human-readable error. Call once before
-    // starting step_tick()/servo_update().
+    /// Validates the configuration and puts all drivers in a safe (disabled) state.
+    ///
+    /// @return nullptr on success, otherwise a human-readable description of the first
+    ///         problem found. Call once, before starting step_tick() / servo_update().
     const char* begin();
 
     // ---------------- motion side ----------------
+
+    /// Step generator tick. Call every ControllerConfig::step_period_us from a timer
+    /// interrupt. Integer-only; a few GPIO writes per joint. Motion side only.
     void step_tick();
+
+    /// Servo cycle. Call every ControllerConfig::servo_period_us. Executes commands, reads
+    /// switches, interpolates the setpoint stream, applies velocity, acceleration and soft
+    /// limits, runs homing, and sets each joint's step rate. Motion side only.
+    /// @param now_us monotonic time in microseconds.
     void servo_update(uint64_t now_us);
 
     // ---------------- host side ----------------
-    bool push_setpoint(const Setpoint& sp);   // false: buffer full (setpoint dropped)
-    bool push_command(const Command& cmd);    // false: command queue full
-    bool pop_event(Event& ev);
-    void read_status(Status& out) const;      // consistent snapshot of the latest servo cycle
 
+    /// Queues a streamed setpoint. Host side only.
+    /// @return false if the buffer is full and the setpoint was dropped.
+    bool push_setpoint(const Setpoint& sp);
+    /// Queues a command for the next servo cycle. Host side only.
+    /// @return false if the command queue is full.
+    bool push_command(const Command& cmd);
+    /// Takes the next ACK or notification produced by the motion side. Host side only.
+    /// @return false if there is none.
+    bool pop_event(Event& ev);
+    /// Copies a consistent snapshot of the latest servo cycle. Safe from either side.
+    void read_status(Status& out) const;
+
+    /// Setpoints currently waiting in the buffer.
     size_t setpoint_queue_level() const { return setpoints_.size(); }
+    /// Capacity of the setpoint buffer.
     static constexpr size_t setpoint_queue_capacity() { return kSetpointQueueSize; }
+    /// Current stream period (changed at runtime by SET_STREAM_PERIOD).
     uint32_t stream_period_us() const { return stream_period_us_.load(std::memory_order_relaxed); }
 
+    /// Number of configured joints.
     uint8_t joint_count() const { return joint_count_; }
+    /// Configuration of joint `i`.
     const JointConfig& joint(uint8_t i) const { return joints_[i]; }
+    /// Controller configuration.
     const ControllerConfig& config() const { return config_; }
 
 private:

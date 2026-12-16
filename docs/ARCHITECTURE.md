@@ -92,7 +92,7 @@ These explain most of the decisions in the code. When in doubt, follow them.
 ## 2. Code map
 
 ```
-kiichigoFirmware/
+kiichigoMotion/
 ├── CMakeLists.txt                  top-level Pico project: lib + firmware
 ├── lib/kiichigo_motion/            ── THE LIBRARY ──
 │   ├── CMakeLists.txt              targets kiichigo_motion_core / kiichigo_motion
@@ -1330,6 +1330,21 @@ that's a protocol change) → README config table.
 
 Update `CHANGES.md`, `pico_set_program_version` in `firmware/CMakeLists.txt`, and `version` in
 `host/python/pyproject.toml`. Run the full test list in §13.
+
+### Document an API change
+
+The API pages on the documentation site are generated from the code on every build, so the
+code comments are the documentation:
+
+- **C++:** a `///` comment above a public class, function, field or enum value (or `///<`
+  after it on the same line). Use `@param name ...` and `@return ...` for functions. Plain
+  `//` comments stay internal. `docs/api/gen_cpp.py` runs Doxygen on
+  `lib/kiichigo_motion/include/` and lays out the pages; it lists which headers go on which
+  page, so add a new header there.
+- **Python:** a Google-style docstring (`Args:`, `Returns:`, `Raises:`) on public classes,
+  methods and functions in `host/python/kiichigo/`. Names starting with `_` are not shown.
+
+Preview with `mkdocs serve` (needs `doxygen` installed for the C++ pages).
 
 ---
 

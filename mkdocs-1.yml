@@ -1,14 +1,16 @@
 site_name: kiichigo motion
 site_description: Setpoint-streaming stepper motion control for the RP2040 / RP2350
-site_url: https://mohas95.github.io/kiichigoFirmware/
-repo_url: https://github.com/mohas95/kiichigoFirmware
-repo_name: mohas95/kiichigoFirmware
+site_url: https://mohas95.github.io/kiichigoMotion/
+repo_url: https://github.com/mohas95/kiichigoMotion
+repo_name: mohas95/kiichigoMotion
 edit_uri: edit/main/docs/
-copyright: kiichigoFirmware · see LICENSE
+copyright: kiichigoMotion · see LICENSE
 
 docs_dir: docs
 exclude_docs: |
   requirements.txt
+  api/Doxyfile
+  api/gen_cpp.py
 
 theme:
   name: material
@@ -42,6 +44,28 @@ theme:
     - content.code.copy
     - content.action.edit
 
+plugins:
+  - search
+  - gen-files:
+      scripts:
+        - docs/api/gen_cpp.py   # C++ API pages from the headers (needs doxygen)
+  - mkdocstrings:
+      default_handler: python
+      handlers:
+        python:
+          paths: [host/python]
+          options:
+            docstring_style: google
+            show_source: false
+            show_root_heading: true
+            show_symbol_type_heading: true
+            show_symbol_type_toc: true
+            separate_signature: true
+            show_signature_annotations: true
+            signature_crossrefs: true
+            merge_init_into_class: true
+            filters: ["!^_"]
+
 extra_css:
   - stylesheets/extra.css
 
@@ -70,6 +94,7 @@ markdown_extensions:
       alternate_style: true
   - toc:
       permalink: true
+      toc_depth: 3
 
 extra_javascript:
   - javascripts/katex.js
@@ -79,7 +104,7 @@ extra_javascript:
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/mohas95/kiichigoFirmware
+      link: https://github.com/mohas95/kiichigoMotion
 
 validation:
   links:
@@ -106,6 +131,17 @@ nav:
   - Reference:
       - Configuration: reference/configuration.md
       - Protocol: reference/protocol.md
+  - API:
+      - api/index.md
+      - Python:
+          - Controller: api/python/controller.md
+          - Protocol module: api/python/protocol.md
+      - C++:
+          - MotionCore and HostLink: api/cpp/motion-core.md
+          - Configuration and types: api/cpp/config.md
+          - Hardware interfaces: api/cpp/hal.md
+          - Pico platform layer: api/cpp/pico.md
+          - Protocol, framing and utilities: api/cpp/protocol.md
   - Hardware:
       - kiichigo board: hardware/kiichigo_board.md
   - Architecture: ARCHITECTURE.md

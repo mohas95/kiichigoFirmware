@@ -1,7 +1,6 @@
 #pragma once
-// Generic STEP/DIR(/ENABLE) driver on Pico GPIOs. Works for A4988, DRV8825, TMC2209 in
-// step/dir mode, DM542 etc. Configure microstepping on the driver itself (jumpers/pins) and
-// include it in JointConfig::steps_per_unit.
+/// @file
+/// @brief StepDirDriver: a generic STEP/DIR/ENABLE driver on Pico GPIOs.
 
 #include <cstdint>
 
@@ -9,13 +8,20 @@
 
 namespace kiichigo::pico {
 
+/// Generic STEP/DIR(/ENABLE) driver on Pico GPIOs. Works for A4988, DRV8825, TMC2209 in
+/// step/dir mode, DM542 and similar. Configure microstepping on the driver itself (jumpers or
+/// pins) and include it in JointConfig::steps_per_unit.
 class StepDirDriver : public StepperDriver {
 public:
+    /// Pin value meaning "not connected".
     static constexpr int kNoPin = -1;
 
-    // enable_pin: kNoPin if the driver is always enabled.
-    // enable_active_low: most drivers use an active-low ~EN pin.
-    // invert_dir: flip the DIR level (alternative to a negative steps_per_unit).
+    /// Configures the pins as outputs, driver disabled.
+    /// @param step_pin STEP GPIO.
+    /// @param dir_pin DIR GPIO.
+    /// @param enable_pin ENABLE GPIO, or kNoPin if the driver is always enabled.
+    /// @param enable_active_low most drivers use an active-low ~EN pin.
+    /// @param invert_dir flip the DIR level (alternative to a negative steps_per_unit).
     StepDirDriver(uint8_t step_pin, uint8_t dir_pin, int enable_pin = kNoPin,
                   bool enable_active_low = true, bool invert_dir = false);
 
