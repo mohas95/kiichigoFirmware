@@ -527,10 +527,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#in-the-greenhouse" class="md-nav__link">
+  <a href="#see-it-move" class="md-nav__link">
     <span class="md-ellipsis">
       
-        In the greenhouse
+        See it move
       
     </span>
   </a>
@@ -564,6 +564,17 @@
     <span class="md-ellipsis">
       
         Where to go next
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#projects-using-kiichigo-motion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Projects using kiichigo motion
       
     </span>
   </a>
@@ -1918,10 +1929,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#in-the-greenhouse" class="md-nav__link">
+  <a href="#see-it-move" class="md-nav__link">
     <span class="md-ellipsis">
       
-        In the greenhouse
+        See it move
       
     </span>
   </a>
@@ -1955,6 +1966,17 @@
     <span class="md-ellipsis">
       
         Where to go next
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#projects-using-kiichigo-motion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Projects using kiichigo motion
       
     </span>
   </a>
@@ -2001,18 +2023,15 @@ acceleration limits, limit switches, homing, soft limits, and stopping if the ho
 </div>
 <video aria-label="The kiichigo test rig moving a carriage" autoplay="autoplay" loop="loop" muted="muted" playsinline="playsinline" src="assets/video/motion.mp4"></video>
 </div>
-<h2 id="in-the-greenhouse">In the greenhouse<a class="headerlink" href="#in-the-greenhouse" title="Permanent link">&para;</a></h2>
+<h2 id="see-it-move">See it move<a class="headerlink" href="#see-it-move" title="Permanent link">&para;</a></h2>
 <div class="kf-demo">
-<video aria-label="The HORTIS gantry moving over a plant tray in a greenhouse, driven by kiichigo motion" controls="controls" playsinline="playsinline" poster="assets/images/gantry-greenhouse-poster.jpg" preload="none" src="assets/video/gantry-greenhouse.mp4"></video>
+<iframe allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen="allowfullscreen" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/JAJsgOjdFUc" title="kiichigo motion driving a three-axis gantry"></iframe>
 <div>
-<p>The HORTIS gantry in a greenhouse, running kiichigo motion on the kiichigo motherboard. The host
-streams the trajectory; the Pico turns it into synchronised step pulses for the x, y and z axes.
-Turn the sound on to hear the motors.</p>
-<ul>
-<li><strong>Host:</strong> the <a href="https://github.com/Horticultural-Observation-and-Robotics/hortis_interface">HORTIS</a> motion plugin, streaming setpoints at 100 Hz</li>
-<li><strong>Controller:</strong> Raspberry Pi Pico 2 W, three TB67S128FTG drivers at 1/16 microstepping</li>
-<li><strong>Hardware:</strong> <a href="hardware/kiichigo_board/">kiichigo board reference</a></li>
-</ul>
+<p>A three-axis gantry running kiichigo motion on the kiichigo motherboard: a Raspberry Pi Pico 2 W
+and three TB67S128FTG drivers at 1/16 microstepping. The host streams the trajectory; the Pico
+turns it into synchronised step pulses for every axis.</p>
+<p><a href="https://youtube.com/shorts/JAJsgOjdFUc">Watch on YouTube</a> ·
+<a href="hardware/kiichigo_board/">Board reference</a></p>
 </div>
 </div>
 <h2 id="whats-in-the-repository">What's in the repository<a class="headerlink" href="#whats-in-the-repository" title="Permanent link">&para;</a></h2>
@@ -2101,6 +2120,22 @@ Turn the sound on to hear the motors.</p>
 </li>
 </ul>
 </div>
+<h2 id="projects-using-kiichigo-motion">Projects using kiichigo motion<a class="headerlink" href="#projects-using-kiichigo-motion" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Project</th>
+<th>What it does with kiichigo motion</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/Horticultural-Observation-and-Robotics/hortis_interface">HORTIS</a></td>
+<td>Greenhouse monitoring platform; its <code>motion</code> plugin drives a plant-scanning gantry through the Python <code>Controller</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Using kiichigo motion in your own project? Open a pull request to add it here.</p>
 
 
 
