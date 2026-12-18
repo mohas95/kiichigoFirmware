@@ -39,7 +39,7 @@ STEP           ┌┐        ┌┐        ┌┐
             ───┘└────────┘└────────┘└────────
 ```
 
-**Example: x at 100 mm/s.** At 53.33 steps/mm that is 5,333 steps/s, or 0.133 steps per tick.
+**Example: x at 120 mm/s.** At 44.44 steps/mm that is 5,333 steps/s, or 0.133 steps per tick.
 The accumulator wraps every 7.5 ticks on average, so steps come alternately 7 and 8 ticks apart
 (175 and 200 µs). The fraction carries over in the accumulator, so the **average rate is exact**;
 each individual step is placed on the 25 µs grid, up to one tick early or late. That placement

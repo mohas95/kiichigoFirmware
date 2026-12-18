@@ -1,5 +1,7 @@
-mkdocs>=1.6,<2
+# Building the documentation site (mkdocs.yml). Pinned, so every build of a version looks the same.
+mkdocs==1.6.1
 mkdocs-material==9.7.7
 mkdocs-gen-files==0.6.1
 mkdocstrings[python]==1.0.8
 ruff
+mike==2.2.0

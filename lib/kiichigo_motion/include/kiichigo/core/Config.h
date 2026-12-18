@@ -39,7 +39,7 @@ struct JointConfig {
     StepperDriver* driver = nullptr;
 
     /// Motor steps (including microstepping) per joint unit. Negative inverts direction.
-    /// e.g. 200 full steps * 16 microsteps / 60 mm per rev = 53.33 steps/mm
+    /// e.g. 200 full steps * 16 microsteps / 72 mm per rev (GT2 belt, 36-tooth pulley) = 44.44 steps/mm
     float steps_per_unit = 1.0f;
 
     float max_velocity = 10.0f;       ///< units/s, hard clamp applied to everything

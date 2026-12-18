@@ -10,6 +10,7 @@ host's USB cable down to the motor and switch connectors.
 | Revision | 2.0 (schematic dated 2023-08-16, drawn by moha7108, McGill University) |
 | Controller | Raspberry Pi Pico 2 W (U2); the firmware builds with `PICO_BOARD=pico2_w` |
 | Firmware files | `firmware/board_pins.h` (pins), `firmware/main.cpp` (objects, units, limits) |
+| Drive train | x, y: GT2 belt on 36-tooth pulleys (72 mm/rev); z: T8 lead screw, 8 mm lead. See [§4](#4-drive-train) |
 
 The pin-by-pin checks below were made against schematic rev 2.0 and firmware 0.2.0.
 
@@ -211,7 +212,7 @@ below are from Pololu's documentation for the carrier
 |---|---|---|---|
 | **Microstepping** | full step (MODE pulled low) | — (driven by the Pico) | 1/16, set in firmware. Finer steps = smoother, quieter low-speed motion. |
 | **Decay mode** (MDT1, MDT0) | low, low = 37.5 % mixed decay | 23 (MDT1), 22 (MDT0) | Pololu recommends **both high = ADMD** (Advanced Dynamic Mixed Decay) for most applications. Tie both to 3.3 V (pin 1). **Pin 21 next to them may be at motor voltage (see above).** |
-| **Active Gain Control** (AGC, CLIM0/1, FLIM, BOOST, LTH) | AGC on | 11 (AGC), 12–13 (CLIM0/1), 14 (FLIM), 15 (BOOST), 16 (LTH) | AGC lowers the current under light load (bottom limit 75 % by default) and only acts at step frequencies of 450 Hz and above. At 1/16 that's ~8.4 mm/s on x/y and ~0.28 mm/s on z. If the sound changes as an axis crosses that speed, try AGC off (pin 11 low) to compare. |
+| **Active Gain Control** (AGC, CLIM0/1, FLIM, BOOST, LTH) | AGC on | 11 (AGC), 12–13 (CLIM0/1), 14 (FLIM), 15 (BOOST), 16 (LTH) | AGC lowers the current under light load (bottom limit 75 % by default) and only acts at step frequencies of 450 Hz and above. At 1/16 that's ~10.1 mm/s on x/y and ~1.1 mm/s on z. If the sound changes as an axis crosses that speed, try AGC off (pin 11 low) to compare. |
 | **Current limit** | set by the carrier's potentiometer (VREF) | 2 (VREF) | Current limit (A) = VREF (V) × 1.56 with the default GAIN_SEL. Set it at or below the motor's rated current: too high makes motors louder and hotter, and microstepping only works when current limiting actually engages. Measure the current in series with one coil, in full-step mode, not at the supply. |
 | **Torque multiplier** (TORQE0–2) | 100 % | 24–26 | Leave at 100 % unless you need to reduce current dynamically. |
 
@@ -274,7 +275,48 @@ the existing SPI read; one on port B adds one more SPI read per servo cycle (~30
 
 ---
 
-## 4. When the board changes
+## 4. Drive train
+
+The drive train turns motor revolutions into millimetres. The firmware needs it for one number
+per joint, `steps_per_unit`; every position, speed and limit in mm depends on it.
+
+| Axis | Motor connector | Mechanism | Travel per motor revolution | Steps per mm (200 steps/rev × 1/16) | Firmware constant |
+|---|---|---|---|---|---|
+| **x** | H3 + H4 (two motors) | GT2 belt (2 mm pitch) on a 36-tooth pulley | 36 × 2 = **72 mm** | 44.44 | `kBeltMmPerRev = 36.0f * 2.0f` |
+| **y** | H2 | GT2 belt (2 mm pitch) on a 36-tooth pulley | 36 × 2 = **72 mm** | 44.44 | `kBeltMmPerRev` (shared with x) |
+| **z** | H1 | T8 lead screw: 2 mm pitch, 4 starts | 4 × 2 = **8 mm** (the *lead*) | 400 | `kScrewMmPerRev = 4.0f * 2.0f` |
+
+Source: the machine's parts list, confirmed 2026-12-17. They match `mm_per_rev` in the old
+chip-interface configuration (x 72, y 72, z 8), which drove the machine before firmware 0.2.0.
+
+```
+steps_per_mm = 200 full steps/rev × microsteps ÷ mm_per_rev
+x, y:  200 × 16 ÷ 72 = 44.44          z:  200 × 16 ÷ 8 = 400
+```
+
+What follows from these numbers at 1/16 microstepping:
+
+| | x, y | z |
+|---|---|---|
+| Resolution (one microstep) | 0.0225 mm | 0.0025 mm |
+| Firmware speed ceiling (20,000 steps/s) | 450 mm/s | 50 mm/s |
+| Configured `max_velocity` | 120 mm/s (100 rpm) | 20 mm/s (150 rpm) |
+| Speed where the TB67's AGC starts acting (450 steps/s) | 10.1 mm/s | 1.1 mm/s |
+
+> **Pitch is not lead.** A lead screw's *pitch* is the distance between threads; its *lead* is
+> how far the nut travels per turn: lead = pitch × number of starts. The T8 screw has a 2 mm
+> pitch and 4 starts, so its lead is 8 mm. Earlier code (`PosePlanner.h`, never compiled into
+> the firmware) used the 2 mm pitch as if it were the lead, and a 20-tooth / 3 mm-pitch belt
+> for x and y. Firmware 0.2.0 inherited those values (60 mm/rev and 2 mm/rev) until they were
+> corrected here: with them, x/y moves came out 20 % long and z moves 4 × long.
+
+If a pulley, belt or screw changes, update `kBeltMmPerRev` / `kScrewMmPerRev` in
+`firmware/main.cpp` and this table, rebuild, then command a 100 mm x move and a 10 mm z move and
+measure them.
+
+---
+
+## 5. When the board changes
 
 The schematic is the source of truth for this implementation. When the hardware changes,
 update everything in the chain together:

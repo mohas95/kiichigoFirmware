@@ -1,26 +1,28 @@
 # Tuning speed and acceleration
 
-The shipped limits are deliberately conservative. This guide raises them safely on the kiichigo
-machine. Why the limits exist is explained in [What limits speed](../concepts/speed-limits.md).
+The shipped limits are speeds the kiichigo machine is known to handle, with plenty of torque in
+reserve. This guide raises them safely. Why the limits exist is explained in [What limits speed](../concepts/speed-limits.md).
 
 ## Before you start
 
-Check `kBeltMmPerRev` (60) and `kScrewMmPerRev` (2) in `firmware/main.cpp`. Both are
-**ASSUMED**, and every mm/s figure depends on them. Command a 100 mm move and measure it.
+Every mm/s figure depends on `kBeltMmPerRev` (72: GT2 belt, 36-tooth pulley) and
+`kScrewMmPerRev` (8: T8 lead screw) in `firmware/main.cpp`; see the
+[drive train](../hardware/kiichigo_board.md#4-drive-train). If the mechanics change, update them
+and command a 100 mm move to check.
 
 ## Ceilings
 
 | Axis | Shipped `max_velocity` | Firmware ceiling at 1/16 | Shipped `max_acceleration` |
 |---|---|---|---|
-| x, y | 100 mm/s | 375 mm/s | 300 mm/s² |
-| z | 5 mm/s | 12.5 mm/s | 25 mm/s² |
+| x, y | 120 mm/s | 450 mm/s | 360 mm/s² |
+| z | 20 mm/s | 50 mm/s | 100 mm/s² |
 
 The firmware ceiling comes from the 20 kHz pulse rate. `begin()` rejects anything above it and the
 fan blinks. The motor's own limit is lower in many setups, and you can only find it by testing.
 
 ## Raising `max_velocity`
 
-1. Raise in steps: x/y 100 → 150 → 200 mm/s; z 5 → 7 → 9 mm/s.
+1. Raise in steps: x/y 120 → 150 → 200 mm/s; z 20 → 25 → 30 mm/s.
 2. After each step, rebuild and flash, then make several fast moves across the full travel.
 3. **Re-home and check where each axis lands.** Positions are open loop, so a skipped step only
    shows up as drift. If an axis drifted, go back down.

@@ -1,29 +1,53 @@
 # Quick start
 
-Build the firmware, flash it, install the Python package and make your first move. No hardware
+Flash the firmware, install the Python package and make your first move. No hardware
 yet? Skip to [the simulator](#no-hardware-use-the-simulator).
 
-## 1. Build and flash the firmware
+## 1. Flash the firmware
 
-You need the Pico SDK 2.1.x toolchain. The Raspberry Pi Pico VS Code extension installs everything.
+Download the `.uf2` for your Pico from the
+[latest release](https://github.com/mohas95/kiichigoMotion/releases/latest):
 
-```bash
-git clone git@github.com:mohas95/kiichigoMotion.git
-cd kiichigoMotion
-cmake -S . -B build            # board defaults to pico2_w (set -DPICO_BOARD=pico for RP2040)
-cmake --build build -j
-```
+| Board | File |
+|---|---|
+| Raspberry Pi Pico 2 W (the kiichigo board's default) | `kiichigoMotion-<version>-pico2_w.uf2` |
+| Raspberry Pi Pico 2 | `kiichigoMotion-<version>-pico2.uf2` |
+| Raspberry Pi Pico W | `kiichigoMotion-<version>-pico_w.uf2` |
+| Raspberry Pi Pico | `kiichigoMotion-<version>-pico.uf2` |
 
-Hold BOOTSEL, plug in the Pico and copy `build/firmware/kiichigoFirmware.uf2` onto it.
+Hold BOOTSEL while plugging the Pico into USB, then copy the file to the **RP2350** (Pico 2 / 2 W)
+or **RPI-RP2** (Pico / Pico W) drive that appears. The Pico restarts with the new firmware.
+`SHA256SUMS` in the release checks a download (`sha256sum -c SHA256SUMS --ignore-missing`), and
+`picotool info <file>.uf2` shows a file's version.
 
 !!! note "It boots Disabled"
     The drivers start in standby and nothing moves until the host enables them.
 
+??? info "Building the firmware yourself"
+    You need the Pico SDK toolchain. The Raspberry Pi Pico VS Code extension installs everything.
+
+    ```bash
+    git clone https://github.com/mohas95/kiichigoMotion.git
+    cd kiichigoMotion
+    cmake -S . -B build            # board defaults to pico2_w; -DPICO_BOARD=pico | pico_w | pico2
+    cmake --build build -j
+    ```
+
+    The result is `build/firmware/kiichigoFirmware.uf2`. Without the VS Code extension or
+    `PICO_SDK_PATH`, CMake downloads Pico SDK 2.1.1, the release the official builds use. Use one
+    build folder per board (`-B build-pico`): CMake remembers a folder's board.
+
 ## 2. Install the Python package
 
+Use the **same version as the firmware**: the host refuses a controller with a different
+protocol version. Install the wheel attached to the same release:
+
 ```bash
-pip install -e host/python      # installs `kiichigo` + pyserial
+pip install https://github.com/mohas95/kiichigoMotion/releases/download/v<version>/kiichigo-<version>-py3-none-any.whl
 ```
+
+or, from a checkout of the same version, `pip install -e host/python`. `kiichigo.__version__`
+shows the installed version.
 
 ## 3. Make your first move
 
@@ -41,8 +65,8 @@ with Controller("/dev/ttyACM0") as ctl:      # Windows: "COM5"
 Or run an example: `python3 host/python/examples/home_and_move.py /dev/ttyACM0`.
 
 !!! warning "Before you home on real hardware"
-    Several values in `firmware/main.cpp` are marked **ASSUMED**: belt and lead-screw pitch,
-    directions, travel lengths. Work through the [first power-up checklist](first-power-up.md)
+    Check directions, travel lengths and the drive train (belt pulleys, lead screw) in
+    `firmware/main.cpp` against your machine. Work through the [first power-up checklist](first-power-up.md)
     before trusting homing.
 
 ## No hardware? Use the simulator

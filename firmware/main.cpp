@@ -4,8 +4,8 @@
 // MCP23S17, USB CDC link to the host. All motion is commanded by the host by streaming
 // setpoints (see README.md).
 //
-// >>> Values marked ASSUMED were inferred from the old code (PosePlanner.h constants and
-// >>> the old limit-switch setup). Check them against your machine before first motion.
+// >>> Values marked ASSUMED were inferred from the old code (the old limit-switch setup).
+// >>> Check them against your machine before first motion.
 
 #include "hardware/pwm.h"
 #include "hardware/spi.h"
@@ -34,11 +34,12 @@ constexpr auto kStepMode = TB67S128FTG::StepMode::Sixteenth;
 constexpr float kFullStepsPerRev = 200.0f;
 constexpr float kMicrosteps = static_cast<float>(TB67S128FTG::microsteps(kStepMode));
 
-constexpr float kBeltMmPerRev = 20.0f * 3.0f;  // ASSUMED: 20-tooth pulley, 3 mm pitch belt (x, y)
-constexpr float kScrewMmPerRev = 2.0f;         // ASSUMED: 2 mm lead screw (z)
+// Drive train, from the machine's parts list (see docs/hardware/kiichigo_board.md, "Drive train").
+constexpr float kBeltMmPerRev = 36.0f * 2.0f;  // x, y: GT2 belt (2 mm pitch) on a 36-tooth pulley = 72 mm/rev
+constexpr float kScrewMmPerRev = 4.0f * 2.0f;  // z: T8 lead screw, 2 mm pitch x 4 starts = 8 mm lead
 
-constexpr float kXYStepsPerMm = kFullStepsPerRev * kMicrosteps / kBeltMmPerRev;  // 53.33
-constexpr float kZStepsPerMm = kFullStepsPerRev * kMicrosteps / kScrewMmPerRev;   // 1600
+constexpr float kXYStepsPerMm = kFullStepsPerRev * kMicrosteps / kBeltMmPerRev;  // 44.44
+constexpr float kZStepsPerMm = kFullStepsPerRev * kMicrosteps / kScrewMmPerRev;   // 400
 
 // Motor direction per joint: +1 = as wired, -1 = inverted. Checked on the machine (2026-12-10):
 // x homed the right way, y and z homed away from their switches, so y and z are inverted.
@@ -115,8 +116,8 @@ int main() {
     joints[0].name = "x";
     joints[0].driver = &x_drv;
     joints[0].steps_per_unit = kXDir * kXYStepsPerMm;
-    joints[0].max_velocity = 100.0f;      // mm/s
-    joints[0].max_acceleration = 300.0f;  // mm/s^2
+    joints[0].max_velocity = 120.0f;      // mm/s (100 rpm on the 72 mm/rev pulleys)
+    joints[0].max_acceleration = 360.0f;  // mm/s^2
     joints[0].min_switch = &x_min;
     joints[0].homing = xy_homing();
     joints[0].requires_homing = true;
@@ -132,13 +133,13 @@ int main() {
     joints[2].name = "z";
     joints[2].driver = &z_drv;
     joints[2].steps_per_unit = kZDir * kZStepsPerMm;
-    joints[2].max_velocity = 5.0f;        // mm/s (150 rpm on a 2 mm lead screw)
-    joints[2].max_acceleration = 25.0f;   // mm/s^2
+    joints[2].max_velocity = 20.0f;       // mm/s (150 rpm on the 8 mm lead screw)
+    joints[2].max_acceleration = 100.0f;  // mm/s^2
     joints[2].min_switch = &z_min;
     joints[2].homing.enabled = true;
     joints[2].homing.direction = -1;      // toward the switch
-    joints[2].homing.seek_velocity = 2.0f;
-    joints[2].homing.locate_velocity = 0.5f;
+    joints[2].homing.seek_velocity = 8.0f;    // mm/s
+    joints[2].homing.locate_velocity = 1.0f;  // mm/s: slow, precise second touch
     joints[2].homing.backoff = 1.0f;
     joints[2].homing.max_travel = 200.0f; // ASSUMED
     joints[2].requires_homing = true;

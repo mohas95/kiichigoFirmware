@@ -1,4 +1,4 @@
-# kiichigoFirmware: top-level Pico SDK project.
+# kiichigoMotion: top-level Pico SDK project.
 #
 #   lib/kiichigo_motion   generic motion library (reusable in other projects)
 #   firmware/             kiichigo board firmware (pinout + joint configuration)
@@ -12,6 +12,12 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 set(PICO_SDK_FETCH_FROM_GIT ON)
+# When the SDK is downloaded (no PICO_SDK_PATH, no VS Code extension), use the release the official
+# builds use instead of the SDK's master branch. Keep in step with PICO_SDK_VERSION in
+# .github/workflows/release.yml.
+if(NOT DEFINED PICO_SDK_FETCH_FROM_GIT_TAG AND NOT DEFINED ENV{PICO_SDK_FETCH_FROM_GIT_TAG})
+    set(PICO_SDK_FETCH_FROM_GIT_TAG 2.1.1)
+endif()
 
 # == DO NOT EDIT THE FOLLOWING LINES for the Raspberry Pi Pico VS Code Extension to work ==
 if(WIN32)
@@ -31,7 +37,10 @@ set(PICO_BOARD pico2_w CACHE STRING "Board type")
 
 include(pico_sdk_import.cmake)
 
-project(kiichigoFirmware C CXX ASM)
+# The project's version, the single source for the firmware: the .uf2 carries it (picotool info) and
+# the release workflow checks it against the tag. host/python/kiichigo/__init__.py must match.
+# See RELEASING.md.
+project(kiichigoMotion VERSION 2.0.0 LANGUAGES C CXX ASM)
 
 pico_sdk_init()
 

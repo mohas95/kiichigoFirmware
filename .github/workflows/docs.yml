@@ -1,6 +1,14 @@
-# Builds the documentation site (mkdocs.yml + docs/) and publishes it to the gh-pages branch.
-# GitHub Pages serves that branch at https://mohas95.github.io/kiichigoMotion/
-name: docs
+# Builds the documentation site (docs/ and mkdocs.yml) and publishes it to GitHub Pages, one
+# folder per version on the gh-pages branch, with mike. See RELEASING.md -> Documentation site.
+# The site: https://mohas95.github.io/kiichigoMotion/ (opens the latest release's docs)
+#
+# - every pull request and push to main that touches the docs or the code they document: build
+#   the site with --strict, so a broken link fails the check;
+# - every such push to main: also publish it as "dev";
+# - release.yml calls it after each release to publish "X.Y" and point "latest" to it;
+# - by hand (Actions -> Docs -> Run workflow): publish the docs of any ref as any version.
+
+name: Docs
 
 on:
   push:
@@ -9,37 +17,112 @@ on:
       - "docs/**"
       - "mkdocs.yml"
       - "CHANGES.md"
+      - "RELEASING.md"
       - "lib/kiichigo_motion/include/**"   # C++ API pages
       - "host/python/kiichigo/**"          # Python API pages
       - ".github/workflows/docs.yml"
-  workflow_dispatch:        # "Run workflow" button in the Actions tab
+  pull_request:
+    paths:
+      - "docs/**"
+      - "mkdocs.yml"
+      - "CHANGES.md"
+      - "RELEASING.md"
+      - "lib/kiichigo_motion/include/**"   # C++ API pages
+      - "host/python/kiichigo/**"          # Python API pages
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Tag or branch to build, e.g. v2.0.0"
+        required: true
+      version:
+        description: "Version to publish it as, e.g. 2.0 (empty: dev)"
+        required: false
+        default: ""
+      latest:
+        description: "Also make it the latest version (the one the site opens)"
+        type: boolean
+        default: true
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+      latest:
+        type: boolean
+        default: true
 
 permissions:
-  contents: write           # needed to push to gh-pages
+  contents: read
 
 concurrency:
-  group: docs
-  cancel-in-progress: true
+  # one run at a time per version (dev, 2.0, ...) or pull request; never cancel a waiting run.
+  # Two versions publishing at the same moment are handled by the retry below.
+  group: docs-${{ inputs.version || github.ref }}
+  cancel-in-progress: false
+
+env:
+  DISABLE_MKDOCS_2_WARNING: "true"   # hides Material's notice about MkDocs 2
 
 jobs:
-  deploy:
-    runs-on: ubuntu-latest
+  docs:
+    name: Build and publish the docs
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write             # to push the gh-pages branch
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out
+        uses: actions/checkout@v7
         with:
-          fetch-depth: 0    # gh-deploy needs the gh-pages history
-      - uses: actions/setup-python@v5
+          ref: ${{ inputs.ref || github.ref }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: docs/requirements.txt
-      - run: pip install -r docs/requirements.txt
-      - name: Install Doxygen (C++ API pages)
-        run: sudo apt-get update && sudo apt-get install -y doxygen
-      - name: Configure git author
+
+      - name: Install the docs tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r docs/requirements.txt
+          sudo apt-get update -qq && sudo apt-get install -y -qq doxygen   # C++ API pages
+
+      - name: Build the site (strict)
+        run: mkdocs build --strict
+
+      - name: Publish
+        if: github.event_name != 'pull_request'
+        env:
+          VERSION: ${{ inputs.version }}
+          LATEST: ${{ inputs.latest }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-      - run: mkdocs gh-deploy --force --strict
-        env:
-          DISABLE_MKDOCS_2_WARNING: "true"
+          publish() {
+            # start from the published branch each time; mike commits on top of it and pushes
+            git branch -D gh-pages 2> /dev/null || true
+            git fetch --depth 1 origin gh-pages:gh-pages || echo "No gh-pages branch yet: mike creates it"
+            # Before versioning, gh-pages held one unversioned copy of the site (mkdocs gh-deploy) at
+            # its top. Start the branch over once, keeping only .nojekyll, so those pages don't stay
+            # online next to the version folders. versions.json marks a branch mike manages.
+            if git rev-parse --quiet --verify gh-pages > /dev/null && ! git cat-file -e gh-pages:versions.json 2> /dev/null; then
+              blob=$(git hash-object -w /dev/null)
+              tree=$(printf '100644 blob %s\t.nojekyll\n' "$blob" | git mktree)
+              git update-ref refs/heads/gh-pages "$(git commit-tree "$tree" -p gh-pages -m "Remove the unversioned site: mike publishes one folder per version")"
+            fi
+            if [ -z "$VERSION" ]; then
+              mike deploy --push --title "dev (unreleased)" dev
+              # until a release has been published, the site's address opens dev
+              git cat-file -p gh-pages:versions.json | grep -q '"latest"' || mike set-default --push dev
+            elif [ "$LATEST" = "true" ]; then
+              mike deploy --push --update-aliases "$VERSION" latest && mike set-default --push latest
+            else
+              mike deploy --push "$VERSION"
+            fi
+          }
+          # a push rejected because another run published first: try again on top of it
+          publish || { sleep 15; publish; } || { sleep 30; publish; }
+          mike list

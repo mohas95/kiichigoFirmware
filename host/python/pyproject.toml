@@ -4,10 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kiichigo"
-version = "0.2.0"
+dynamic = ["version"]   # from kiichigo/__init__.py
 description = "Host library for kiichigo_motion setpoint-streaming stepper controllers"
 requires-python = ">=3.8"
 dependencies = ["pyserial>=3.5"]
 
 [tool.setuptools]
 packages = ["kiichigo"]
+
+[tool.setuptools.dynamic]
+version = {attr = "kiichigo.__version__"}

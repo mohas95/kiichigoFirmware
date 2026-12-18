@@ -1,11 +1,71 @@
 # Changes
 
 Newest first. Each entry says **what** changed and **why**, so the history stays readable
-without digging through commits.
+without digging through commits. Versions follow [semantic versioning](https://semver.org/);
+see [RELEASING.md](https://github.com/mohas95/kiichigoMotion/blob/main/RELEASING.md). A release's `## x.y.z` section becomes its GitHub release notes.
 
 ---
 
-## Unreleased
+## 2.0.0 (unreleased)
+
+First release of the setpoint-streaming rewrite. It replaces the text-command firmware tagged
+`v1.0.0`. **Not compatible with 1.0.0**: the host protocol, the units (millimetres instead of
+motor revolutions) and the host software all changed. Use this firmware with the `kiichigo`
+Python package from the same release, or with HORTIS' motion plugin.
+
+- **Setpoint streaming:** the host streams absolute joint positions at 100 Hz; the Pico
+  interpolates them into smooth step pulses and handles limits, homing, soft limits and a
+  host watchdog on its own (details under 0.2.0 below).
+- **Smooth, quiet motion:** monotone cubic interpolation, sub-step position tracking and 1/16
+  microstepping remove the grinding during acceleration.
+- **Correct distances:** x/y use the real 72 mm/rev pulleys and z the 8 mm-lead screw;
+  positions recorded in mm with earlier builds need converting (below).
+- **Release files:** firmware for the Raspberry Pi Pico, Pico W, Pico 2 and Pico 2 W, and the
+  Python package as a wheel, attached to every release.
+- **Documentation:** <https://mohas95.github.io/kiichigoMotion/>.
+
+### Releases and versioning
+- One version for the whole project, set in `project(kiichigoMotion VERSION x.y.z ...)` in the
+  top `CMakeLists.txt`. The firmware's `.uf2` carries it (`picotool info`); the Python package
+  (`kiichigo.__version__`, which `pyproject.toml` reads) must match. This release is 2.0.0
+  because the original firmware is tagged `v1.0.0` and the protocol is incompatible with it.
+- New GitHub Actions workflow `.github/workflows/release.yml`: every push and pull request runs
+  the native and Python tests and builds the firmware for `pico`, `pico_w`, `pico2` and
+  `pico2_w` with a pinned Pico SDK (2.1.1). Pushing a tag `vX.Y.Z` also publishes a GitHub
+  release with the `.uf2` / `.elf` files per board, the Python wheel, `SHA256SUMS` and this
+  file's section as the notes. It stops if the tag, CMake and Python versions disagree.
+- New maintainer guide `RELEASING.md` (also on the documentation site); README and the quick
+  start explain installing from a release.
+- **Versioned documentation site**, published with mike: a version menu in the header, `latest`
+  (the newest release, which the site's address opens), one `X.Y` folder per release, and
+  `dev (unreleased)` for `main`. `docs.yml` builds every pull request with `--strict` and
+  publishes `dev`; `release.yml` publishes `X.Y` after each release. Its first run clears the
+  unversioned copy the old `gh-deploy` workflow left on `gh-pages`. Links into the site now go
+  through `latest/`.
+
+### Fixed: drive-train constants (x/y and z distances were wrong)
+- `firmware/main.cpp` now uses the machine's real drive train, from its parts list:
+  **x, y: GT2 belt on 36-tooth pulleys = 72 mm/rev** (was 60: an assumed 20-tooth, 3 mm-pitch
+  belt) and **z: T8 lead screw, 2 mm pitch × 4 starts = 8 mm lead** (was 2: the pitch had been
+  taken for the lead). These match `mm_per_rev` in the old chip-interface config (72, 72, 8).
+  Both values came from `PosePlanner.h`, which was never compiled into the original firmware,
+  and were marked ASSUMED in 0.2.0.
+- Effect of the old values: x/y moves and speeds were 20 % larger than commanded, z moves and
+  speeds 4 × larger (a 5 mm/s z limit ran at 20 mm/s, homing seeked z at 8 mm/s). Homing still
+  worked because it relies only on the switches. **Re-check positions you recorded in mm before
+  this change:** x/y values must be multiplied by 1.2 and z values by 4 to reach the same
+  physical spot.
+- New steps per mm at 1/16: x/y 44.44 (was 53.33), z 400 (was 1600). Firmware speed ceilings
+  rise to x/y 450 mm/s and z 50 mm/s.
+- The simulator (`tests/sim_server.cpp`) uses the same values.
+- Speed limits raised to what the machine already ran at before the fix (the old constants
+  had made it move faster than configured): x/y `max_velocity` 100 → **120 mm/s**,
+  `max_acceleration` 300 → **360 mm/s²**; z `max_velocity` 5 → **20 mm/s**,
+  `max_acceleration` 25 → **100 mm/s²**, homing seek 2 → **8 mm/s**, locate 0.5 → **1 mm/s**.
+  x/y homing (20 / 2 mm/s) is unchanged.
+- Docs: new "Drive train" section in `docs/hardware/kiichigo_board.md` (mechanism per axis,
+  steps per mm, resolution, speed ceilings, pitch vs lead); derived numbers updated in the
+  first power-up checklist, tuning guide, concepts pages, ARCHITECTURE.md and `Config.h`.
 
 ### Documentation
 - **Documentation site** (<https://mohas95.github.io/kiichigoMotion/>), built with MkDocs
@@ -100,7 +160,9 @@ without digging through commits.
 
 ---
 
-## 0.2.0: setpoint-streaming rewrite (2026-12-09)
+## 0.2.0: setpoint-streaming rewrite (2026-12-09, development milestone)
+
+Merged to `main` from the `v0.2.0` branch but never tagged; first released as 2.0.0.
 
 A ground-up restructure from a text-command dispatcher into a generic setpoint-streaming
 motion library plus a board-specific firmware. **Not backwards compatible**: the serial
@@ -215,7 +277,9 @@ The old sources were replaced, not ported. **Delete these from the branch**
 
 ---
 
-## 0.1.0: original firmware
+## 1.0.0: original firmware (2026-11-04, tag `v1.0.0`)
+
+Earlier versions of this file called it 0.1.0.
 
 Text-command `MotionCoordinator` with per-motor repeating timers, `LimitSwitch` with
 hit flags, MCP23S17 driver, and a TB67S128FTG driver.

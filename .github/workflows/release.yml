@@ -1,0 +1,272 @@
+# Tests and builds kiichigoMotion on every push and pull request, and publishes a GitHub release
+# with the firmware for every supported board and the Python package when a version tag (v1.2.3)
+# is pushed.
+#
+# Releasing: set the version in the top CMakeLists.txt (project(kiichigoMotion VERSION x.y.z ...))
+# and in host/python/kiichigo/__init__.py, add a "## x.y.z" section to CHANGES.md, commit, then:
+#     git tag -a vx.y.z -m "vx.y.z" && git push && git push --tags
+# A tag with a suffix (v2.1.0-rc1) makes a pre-release of version 2.1.0.
+#
+# To publish a tag that already existed before this workflow (or to publish one again), run the
+# workflow by hand (Actions → Build and release → Run workflow) and enter the tag.
+# After a release (not a pre-release), docs.yml publishes the docs as version X.Y and "latest".
+# Full guide: RELEASING.md.
+
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build and publish, e.g. v2.0.0 (empty: only test and build the branch)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  NAME: kiichigoMotion            # release file names: kiichigoMotion-<version>-<board>.uf2
+  TARGET: kiichigoFirmware        # the firmware's CMake target: build/firmware/kiichigoFirmware.uf2
+  TITLE: "kiichigo motion"
+  PICO_SDK_VERSION: "2.1.1"       # a fixed SDK release (the one the VS Code extension uses), so every build of a tag is the same
+  # the tag being released: a pushed tag, or the one entered when run by hand; empty otherwise
+  RELEASE_TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
+
+jobs:
+  version:
+    name: Check the version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      docs_version: ${{ steps.version.outputs.docs_version }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Read and compare the versions
+        id: version
+        run: |
+          version=$(sed -nE 's/^project\([A-Za-z0-9_]+ VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt)
+          if [ -z "$version" ]; then
+            echo "::error file=CMakeLists.txt::no version: write project(kiichigoMotion VERSION x.y.z LANGUAGES C CXX ASM)"
+            exit 1
+          fi
+          py_version=$(sed -nE 's/^__version__ = "([^"]+)".*/\1/p' host/python/kiichigo/__init__.py)
+          if [ "$py_version" != "$version" ]; then
+            echo "::error file=host/python/kiichigo/__init__.py::__version__ is '$py_version', CMakeLists.txt says $version"
+            exit 1
+          fi
+          if [ -n "$RELEASE_TAG" ]; then
+            case "$RELEASE_TAG" in
+              v[0-9]*) ;;
+              *) echo "::error::release tags look like v1.2.3, not $RELEASE_TAG"; exit 1 ;;
+            esac
+            tag_version=${RELEASE_TAG#v}
+            if [ "${tag_version%%-*}" != "$version" ]; then
+              echo "::error file=CMakeLists.txt::tag $RELEASE_TAG doesn't match the version in CMakeLists.txt ($version)"
+              exit 1
+            fi
+            version=$tag_version        # keeps a suffix such as -rc1 in the file names
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          base=${version%%-*}
+          echo "docs_version=${base%.*}" >> "$GITHUB_OUTPUT"     # 2.0.3 -> 2.0: the docs site's version
+          echo "Version $version"
+
+  test:
+    name: Test (C++ core and Python)
+    needs: version
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Native tests (MotionCore, HostLink, framing)
+        run: |
+          cmake -S tests -B build-tests -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-tests -j
+          KIICHIGO_FRAMES_OUT=frames.bin ./build-tests/kiichigo_tests
+
+      - name: Python tests (protocol, end-to-end against the simulator)
+        run: |
+          pip install -e host/python pytest build
+          KIICHIGO_SIM=build-tests/kiichigo_sim KIICHIGO_FRAMES=frames.bin python -m pytest -v host/python/tests
+
+      - name: Build the Python package
+        run: python -m build host/python --outdir dist
+
+      - name: Keep the Python package
+        uses: actions/upload-artifact@v7
+        with:
+          name: python-package
+          path: dist/
+          if-no-files-found: error
+
+  build:
+    name: Build (${{ matrix.board }})
+    needs: version
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        board: [pico, pico_w, pico2, pico2_w]
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Install the compiler
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-arm-none-eabi libnewlib-arm-none-eabi \
+            libstdc++-arm-none-eabi-newlib ninja-build libusb-1.0-0-dev pkg-config
+          arm-none-eabi-gcc --version | head -n 1
+
+      - name: Fetch the Pico SDK ${{ env.PICO_SDK_VERSION }}
+        run: |
+          git clone --quiet --depth 1 --branch "$PICO_SDK_VERSION" https://github.com/raspberrypi/pico-sdk.git "$RUNNER_TEMP/pico-sdk"
+          git -C "$RUNNER_TEMP/pico-sdk" submodule update --init --depth 1 --quiet
+          echo "PICO_SDK_PATH=$RUNNER_TEMP/pico-sdk" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DPICO_BOARD=${{ matrix.board }} -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      - name: Name and check the files
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          BOARD: ${{ matrix.board }}
+        run: |
+          mkdir dist
+          base="$NAME-$VERSION-$BOARD"
+          cp "build/firmware/$TARGET.uf2" "dist/$base.uf2"
+          cp "build/firmware/$TARGET.elf" "dist/$base.elf"
+          # the version stored in the .uf2 must be the release's
+          picotool=$(find build -type f -name picotool -perm -u+x | head -n 1)
+          "$picotool" info "dist/$base.uf2" | tee info.txt
+          grep -Eq "version: +${VERSION%%-*}$" info.txt || { echo "::error::the .uf2 doesn't say version ${VERSION%%-*}"; exit 1; }
+          ls -l dist
+
+      - name: Keep the files
+        uses: actions/upload-artifact@v7
+        with:
+          name: firmware-${{ matrix.board }}
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    name: Publish the release
+    needs: [version, test, build]
+    if: github.ref_type == 'tag' || inputs.tag != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write             # to create the release
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Collect the files
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Write the checksums and release notes
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          DOCS_VERSION: ${{ needs.version.outputs.docs_version }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          version=$VERSION
+          cd dist
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
+          cd ..
+          # The notes are this version's CHANGES.md section ("## 1.2.3 ..." up to the next "## "),
+          # preferably from the default branch, so wording fixed after tagging still makes it in.
+          section() { awk -v v="${version%%-*}" '/^## /{p = ($2 == v); next} p'; }
+          git fetch --quiet --depth 1 origin "$DEFAULT_BRANCH"
+          git show FETCH_HEAD:CHANGES.md 2> /dev/null | section > changes.txt || true
+          if ! grep -q '[^[:space:]]' changes.txt; then
+            section < CHANGES.md > changes.txt
+          fi
+          if ! grep -q '[^[:space:]]' changes.txt; then
+            echo "::error file=CHANGES.md::no '## ${version%%-*}' section in CHANGES.md"
+            exit 1
+          fi
+          wheel=$(cd dist && ls kiichigo-*.whl | head -n 1)
+          # this version's docs (a pre-release has none of its own: link the latest)
+          docs="https://mohas95.github.io/kiichigoMotion/$DOCS_VERSION/"
+          case "$version" in *-*) docs="https://mohas95.github.io/kiichigoMotion/latest/" ;; esac
+          {
+            cat changes.txt
+            echo
+            echo "## Installing"
+            echo
+            echo "**Firmware.** Download the file for the Pico on your board:"
+            echo
+            echo "| Board | File |"
+            echo "|---|---|"
+            echo "| Raspberry Pi Pico 2 W (the kiichigo board's default) | \`$NAME-$version-pico2_w.uf2\` |"
+            echo "| Raspberry Pi Pico 2 | \`$NAME-$version-pico2.uf2\` |"
+            echo "| Raspberry Pi Pico W | \`$NAME-$version-pico_w.uf2\` |"
+            echo "| Raspberry Pi Pico | \`$NAME-$version-pico.uf2\` |"
+            echo
+            echo "Hold **BOOTSEL** while plugging the Pico into USB, then copy the file to the **RP2350** (Pico 2 / 2 W) or **RPI-RP2** (Pico / Pico W) drive that appears. The Pico restarts with the new firmware. It starts Disabled; nothing moves until the host enables it."
+            echo
+            echo "**Python host package.** Use the same version as the firmware:"
+            echo
+            echo "\`\`\`bash"
+            echo "pip install https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/$wheel"
+            echo "\`\`\`"
+            echo
+            echo "The \`.elf\` files are the same firmware builds with debugging information, for a debug probe. \`SHA256SUMS\` lists the files' checksums (\`sha256sum -c SHA256SUMS --ignore-missing\`). Documentation for this version: $docs"
+            echo
+            echo "Built with Pico SDK $PICO_SDK_VERSION from commit $(git rev-parse HEAD)."
+          } > notes.md
+          cat notes.md
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          prerelease=""
+          case "$VERSION" in *-*) prerelease="--prerelease" ;; esac
+          if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
+            # published before: replace the files, keep the text as edited on GitHub
+            gh release upload "$RELEASE_TAG" dist/* --clobber
+          else
+            gh release create "$RELEASE_TAG" dist/* --verify-tag $prerelease \
+              --title "$TITLE $VERSION" --notes-file notes.md
+          fi
+
+  docs:
+    name: Publish the docs
+    needs: [version, release]
+    # pre-releases (v2.1.0-rc1) keep the docs as they are
+    if: ${{ !contains(needs.version.outputs.version, '-') }}
+    permissions:
+      contents: write             # to push the gh-pages branch
+    uses: ./.github/workflows/docs.yml
+    with:
+      ref: ${{ inputs.tag || github.ref_name }}
+      version: ${{ needs.version.outputs.docs_version }}
+      latest: true

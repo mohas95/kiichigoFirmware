@@ -5,7 +5,8 @@ add_executable(kiichigoFirmware
 )
 
 pico_set_program_name(kiichigoFirmware "kiichigoFirmware")
-pico_set_program_version(kiichigoFirmware "0.2.0")
+pico_set_program_version(kiichigoFirmware "${PROJECT_VERSION}")   # from project() in the top CMakeLists.txt
+pico_set_program_url(kiichigoFirmware "https://github.com/mohas95/kiichigoMotion")
 
 # USB CDC carries the binary protocol; UART stdio is off (GPIO 0/1 drive the z driver).
 pico_enable_stdio_uart(kiichigoFirmware 0)

@@ -9,8 +9,8 @@ before the motor does.
 
 | Limit | Set by | kiichigo value (1/16) |
 |---|---|---|
-| Configured `max_velocity` | `firmware/main.cpp` | x/y 100 mm/s, z 5 mm/s |
-| Firmware pulse rate | 25 µs tick → 20,000 pulses/s | x/y 375 mm/s, z 12.5 mm/s (375 RPM) |
+| Configured `max_velocity` | `firmware/main.cpp` | x/y 120 mm/s, z 20 mm/s |
+| Firmware pulse rate | 25 µs tick → 20,000 pulses/s | x/y 450 mm/s, z 50 mm/s (375 RPM) |
 | Driver step frequency | TB67S128FTG rating | 200 kHz, 10× above the firmware |
 | Motor torque at speed | motor, supply voltage, current limit | unknown until tested |
 | Mechanics | load, belt stretch, resonance, lead-screw whip | unknown until tested |
@@ -67,8 +67,8 @@ $$
 \text{RPM}_{max} = \frac{f_{pulse,max}}{200 \times N} \times 60
 $$
 
-At 1/16, 20 kHz gives 6.25 rev/s = **375 RPM** on every kiichigo axis: 375 mm/s on x/y with
-60 mm/rev belts, 12.5 mm/s on z with a 2 mm lead screw. A typical NEMA 17 at 24 V usually still
+At 1/16, 20 kHz gives 6.25 rev/s = **375 RPM** on every kiichigo axis: 450 mm/s on x/y with
+72 mm/rev belts, 50 mm/s on z with an 8 mm-lead screw. A typical NEMA 17 at 24 V usually still
 has useful torque at 375 RPM, so on kiichigo the firmware ceiling may come first. If the motors
 are still strong there, 1/8 microstepping doubles the ceiling to 750 RPM.
 

@@ -442,8 +442,8 @@ steps_per_tick = v_cmd [units/s] x steps_per_unit [steps/unit] x step_period_us 
 rate           = steps_per_tick x 2^32        (signed; sign = direction)
 ```
 
-**Worked example, x axis at 100 mm/s** (1/16 microstepping):
-`steps_per_unit` = 200 × 16 / 60 = 53.33 steps/mm, so 5333 steps/s.
+**Worked example, x axis at 120 mm/s** (1/16 microstepping):
+`steps_per_unit` = 200 × 16 / 72 = 44.44 steps/mm, so 5333 steps/s.
 steps_per_tick = 5333 × 25e-6 = 0.1333, rate = 0.1333 × 2³² ≈ 572,662,306.
 The phase wraps every 7.5 ticks on average, so steps come alternately 7 and 8 ticks apart
 (175 / 200 µs). The fractional part carries over in the accumulator, so the *average* rate is
@@ -1328,8 +1328,10 @@ that's a protocol change) → README config table.
 
 ### Releasing a version
 
-Update `CHANGES.md`, `pico_set_program_version` in `firmware/CMakeLists.txt`, and `version` in
-`host/python/pyproject.toml`. Run the full test list in §13.
+Set the version in `project(kiichigoMotion VERSION ...)` in the top `CMakeLists.txt` and in
+`host/python/kiichigo/__init__.py`, add a `## x.y.z` section to `CHANGES.md`, then push a
+`vX.Y.Z` tag: GitHub Actions tests, builds every board and publishes the release. The full
+guide, including which number to bump, is [RELEASING.md](https://github.com/mohas95/kiichigoMotion/blob/main/RELEASING.md).
 
 ### Document an API change
 

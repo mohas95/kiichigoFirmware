@@ -102,6 +102,9 @@ extra_javascript:
   - https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js
 
 extra:
+  version:
+    provider: mike     # version menu; versions are published by .github/workflows/docs.yml
+    default: latest
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/mohas95/kiichigoMotion
@@ -148,3 +151,4 @@ nav:
   - Project:
       - Roadmap: roadmap.md
       - Changelog: changelog.md
+      - Releasing (maintainers): releasing.md

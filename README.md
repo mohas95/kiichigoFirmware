@@ -70,25 +70,46 @@ Plus `tests/`: native unit tests and a **real-time simulator**, so you can run h
 
 ## Quick start
 
-### 1. Build and flash the firmware
+### 1. Flash the firmware
 
-Requirements: the Pico SDK 2.1.x toolchain (the Raspberry Pi Pico VS Code extension installs everything).
+Download the `.uf2` for your Pico from the
+[latest release](https://github.com/mohas95/kiichigoMotion/releases/latest):
+
+| Board | File |
+|---|---|
+| Raspberry Pi Pico 2 W (the kiichigo board's default) | `kiichigoMotion-<version>-pico2_w.uf2` |
+| Raspberry Pi Pico 2 | `kiichigoMotion-<version>-pico2.uf2` |
+| Raspberry Pi Pico W | `kiichigoMotion-<version>-pico_w.uf2` |
+| Raspberry Pi Pico | `kiichigoMotion-<version>-pico.uf2` |
+
+Hold BOOTSEL, plug in the Pico and copy the file onto the drive that appears. It boots
+**Disabled**: drivers in standby, nothing moves until the host says so. `picotool info <file>`
+shows a file's version.
+
+**Or build it yourself** with the Pico SDK toolchain (the Raspberry Pi Pico VS Code extension
+installs everything):
 
 ```bash
-git clone git@github.com:mohas95/kiichigoMotion.git
+git clone https://github.com/mohas95/kiichigoMotion.git
 cd kiichigoMotion
-cmake -S . -B build            # board defaults to pico2_w (set -DPICO_BOARD=pico for RP2040)
+cmake -S . -B build            # board defaults to pico2_w; -DPICO_BOARD=pico | pico_w | pico2
 cmake --build build -j
 ```
 
-Hold BOOTSEL, plug in the Pico and copy `build/firmware/kiichigoFirmware.uf2` onto it. It
-boots **Disabled**: drivers in standby, nothing moves until the host says so.
+The result is `build/firmware/kiichigoFirmware.uf2`. Without the VS Code extension or
+`PICO_SDK_PATH`, CMake downloads Pico SDK 2.1.1, the release the official builds use. Use one
+build folder per board (`-B build-pico`): CMake remembers a folder's board.
 
 ### 2. Install the Python package
 
+Use the same version as the firmware: the wheel attached to the same release,
+
 ```bash
-pip install -e host/python      # installs `kiichigo` + pyserial
+pip install https://github.com/mohas95/kiichigoMotion/releases/download/v<version>/kiichigo-<version>-py3-none-any.whl
 ```
+
+or, from a checkout, `pip install -e host/python`. `kiichigo.__version__` shows the installed
+version.
 
 ### 3. Talk to it
 
@@ -117,8 +138,8 @@ The simulator runs the **same** `MotionCore` and `HostLink` code as the firmware
 with simulated motors and limit switches (Linux/macOS).
 
 > **Before homing real hardware**, work through the
-> [first power-up checklist](https://mohas95.github.io/kiichigoMotion/getting-started/first-power-up/):
-> several values in `firmware/main.cpp` are marked **ASSUMED**.
+> [first power-up checklist](https://mohas95.github.io/kiichigoMotion/latest/getting-started/first-power-up/):
+> check directions, travel lengths and the drive train in `firmware/main.cpp` against your machine.
 
 ## Documentation
 
@@ -126,19 +147,21 @@ with simulated motors and limit switches (Linux/macOS).
 
 | Topic | Page |
 |---|---|
-| First power-up checklist (verify units, directions, limits) | [Getting started](https://mohas95.github.io/kiichigoMotion/getting-started/first-power-up/) |
-| How steppers, drivers, microstepping and streaming work | [Concepts](https://mohas95.github.io/kiichigoMotion/concepts/) |
-| Python host API | [Python host](https://mohas95.github.io/kiichigoMotion/guides/python-host/) |
-| Using the library in your own firmware | [Using the library](https://mohas95.github.io/kiichigoMotion/guides/library/) |
-| Raising speed and acceleration | [Tuning](https://mohas95.github.io/kiichigoMotion/guides/tuning/) |
-| Full API reference (Python `Controller`, C++ classes) | [API](https://mohas95.github.io/kiichigoMotion/api/) |
-| Configuration fields, wire protocol | [Configuration](https://mohas95.github.io/kiichigoMotion/reference/configuration/), [Protocol](https://mohas95.github.io/kiichigoMotion/reference/protocol/) |
-| Tests and the simulator | [Simulator and tests](https://mohas95.github.io/kiichigoMotion/getting-started/testing/) |
-| Limitations and roadmap | [Roadmap](https://mohas95.github.io/kiichigoMotion/roadmap/) |
+| First power-up checklist (verify units, directions, limits) | [Getting started](https://mohas95.github.io/kiichigoMotion/latest/getting-started/first-power-up/) |
+| How steppers, drivers, microstepping and streaming work | [Concepts](https://mohas95.github.io/kiichigoMotion/latest/concepts/) |
+| Python host API | [Python host](https://mohas95.github.io/kiichigoMotion/latest/guides/python-host/) |
+| Using the library in your own firmware | [Using the library](https://mohas95.github.io/kiichigoMotion/latest/guides/library/) |
+| Raising speed and acceleration | [Tuning](https://mohas95.github.io/kiichigoMotion/latest/guides/tuning/) |
+| Full API reference (Python `Controller`, C++ classes) | [API](https://mohas95.github.io/kiichigoMotion/latest/api/) |
+| Configuration fields, wire protocol | [Configuration](https://mohas95.github.io/kiichigoMotion/latest/reference/configuration/), [Protocol](https://mohas95.github.io/kiichigoMotion/latest/reference/protocol/) |
+| Tests and the simulator | [Simulator and tests](https://mohas95.github.io/kiichigoMotion/latest/getting-started/testing/) |
+| Limitations and roadmap | [Roadmap](https://mohas95.github.io/kiichigoMotion/latest/roadmap/) |
+| Versions, releasing, the build workflow (maintainers) | [RELEASING.md](RELEASING.md) |
 
-The same pages are in [`docs/`](docs/) as Markdown. The site is rebuilt and published to the
-`gh-pages` branch by `.github/workflows/docs.yml` on every push to `main` that touches
-`docs/`, `mkdocs.yml`, `CHANGES.md`, the library headers or the Python package. To preview it locally:
+The same pages are in [`docs/`](docs/) as Markdown. The site is versioned: its address opens
+the latest release's docs, a menu in the header switches to older releases or to `dev`
+(`main`, unreleased changes). GitHub Actions publish it; see
+[RELEASING.md](RELEASING.md#documentation-site). To preview it locally:
 
 ```bash
 pip install -r docs/requirements.txt

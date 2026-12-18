@@ -15,12 +15,12 @@ With microstepping the driver steps the coil currents through a sine table: at 1
 16 current levels per full step. Each STEP pulse moves one entry along the table, so the
 magnetic field rotates in small increments and the rotor follows almost continuously.
 
-| Microstepping | Pulses per motor rev | x/y steps per mm (60 mm/rev) | z steps per mm (2 mm/rev) |
+| Microstepping | Pulses per motor rev | x/y steps per mm (72 mm/rev) | z steps per mm (8 mm/rev) |
 |---|---|---|---|
-| 1/4 | 800 | 13.3 | 400 |
-| 1/16 (kiichigo) | 3,200 | 53.3 | 1,600 |
-| 1/32 | 6,400 | 106.7 | 3,200 |
-| 1/128 | 25,600 | 426.7 | 12,800 |
+| 1/4 | 800 | 11.1 | 100 |
+| 1/16 (kiichigo) | 3,200 | 44.4 | 400 |
+| 1/32 | 6,400 | 88.9 | 800 |
+| 1/128 | 25,600 | 355.6 | 3,200 |
 
 ## What it improves
 
@@ -92,7 +92,7 @@ Going to 1/32 would halve that ceiling. See [What limits speed](speed-limits.md)
 ## A side effect on the TB67S128FTG
 
 Active Gain Control only acts at step frequencies of 450 Hz and above. Finer microstepping
-reaches 450 Hz at a lower shaft speed: about 8.4 mm/s on x/y at 1/16. If the sound of an axis
+reaches 450 Hz at a lower shaft speed: about 10.1 mm/s on x/y at 1/16. If the sound of an axis
 changes as it passes that speed, AGC is the likely cause.
 
 ## On kiichigo
