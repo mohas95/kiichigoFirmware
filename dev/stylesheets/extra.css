@@ -1,0 +1,41 @@
+@import url("https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css");
+
+/* Wide ASCII diagrams scroll instead of wrapping */
+.md-typeset pre > code { white-space: pre; }
+
+/* Home page hero */
+.kf-hero { display: grid; grid-template-columns: 1.2fr 1fr; gap: 1.5rem; align-items: center; margin: 1rem 0 2rem; }
+.kf-hero video { width: 100%; border-radius: 6px; }
+.kf-hero p.kf-lead { font-size: 0.95rem; line-height: 1.6; }
+@media (max-width: 760px) { .kf-hero { grid-template-columns: 1fr; } }
+
+/* Tables: let long cells wrap, keep numbers readable */
+.md-typeset table:not([class]) { font-size: 0.68rem; }
+.md-typeset table:not([class]) td { vertical-align: top; }
+
+/* Brand colours: yellow from the logo */
+:root {
+  --kf-yellow: #f2c200;
+}
+[data-md-color-scheme="slate"][data-md-color-primary] {
+  --md-typeset-a-color: #f5cf3a;
+  --md-accent-fg-color: #ffd84d;
+}
+[data-md-color-scheme="default"][data-md-color-primary] {
+  --md-typeset-a-color: #9a6a00;
+}
+.md-typeset .md-button--primary {
+  background-color: var(--kf-yellow);
+  border-color: var(--kf-yellow);
+  color: #111;
+}
+.md-typeset .md-button:not(.md-button--primary) {
+  color: var(--md-typeset-a-color);
+  border-color: currentColor;
+}
+.md-typeset .md-button--primary:hover { background-color: #ffd84d; border-color: #ffd84d; color: #111; }
+
+/* Portrait (YouTube Shorts) demo video beside its description */
+.kf-demo { display: grid; grid-template-columns: minmax(0, 340px) 1fr; gap: 1.5rem; align-items: start; margin: 1rem 0 2rem; }
+.kf-demo iframe { width: 100%; aspect-ratio: 9 / 16; border: 0; border-radius: 6px; background: #000; }
+@media (max-width: 760px) { .kf-demo { grid-template-columns: 1fr; } .kf-demo iframe { max-width: 360px; margin: 0 auto; } }
